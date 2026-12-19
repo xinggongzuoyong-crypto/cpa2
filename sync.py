@@ -4,7 +4,8 @@ import pandas as pd
 from io import BytesIO
 from supabase import create_client
 
-SUPABASE_URL = "https://" + "aknmmlwandyvjexllzvs" + ".supabase.co"
+SUPABASE_URL = "https://" + "aknmmniwandyvjexllzvs" + ".supabase.co"
+
 SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFrbm1tbHdhbmR5dmpleGlsenZzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc3MDQzNTIsImV4cCI6MjExMzI4MDM1Mn0.NImrhZqDmZXZ7j6hLDCb8fPmvY9MGIEoj6RUMBphfU0"
 
 def run_sync(sheet_url: str):
