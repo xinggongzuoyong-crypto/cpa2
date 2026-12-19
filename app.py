@@ -304,6 +304,26 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main"):
     }
     display_df = target_df.rename(columns=rename_map).head(max_rows).reset_index(drop=True)
 
+    if not target_df.empty and "下载" in target_df.columns:
+        loss_col = "客损" if "客损" in target_df.columns else "总客损"
+        t_dl = int(target_df["下载"].sum())
+        t_p1 = int(target_df["首充"].sum()) if "首充" in target_df.columns else 0
+        t_bp1 = int(target_df["大首充"].sum()) if "大首充" in target_df.columns else 0
+        t_p3 = int(target_df["三充"].sum()) if "三充" in target_df.columns else 0
+        t_bp3 = int(target_df["大三充"].sum()) if "大三充" in target_df.columns else 0
+        t_loss = int(round(float(target_df[loss_col].sum())))
+        t_cost = int(target_df["资源费"].sum()) if "资源费" in target_df.columns else 0
+        t_fp = int(round(t_cost / t_dl)) if t_dl > 0 else 0
+        t_mult = round(t_loss / t_cost, 1) if t_cost > 0 else 0.0
+        bp1_pct = int(round(t_bp1 / t_p1 * 100)) if t_p1 > 0 else 0
+        bp3_pct = int(round(t_bp3 / t_p3 * 100)) if t_p3 > 0 else 0
+
+        st.info(
+            f"📊 **当前筛选全部 {len(target_df)} 条总计** ｜ 下载：**{t_dl}** ｜ 综合粉单价：**{t_fp}** ｜ "
+            f"首充：**{t_p1}**（大首充 **{t_bp1}** / **{bp1_pct}%**）｜ 三充：**{t_p3}**（大三充 **{t_bp3}** / **{bp3_pct}%**）｜ "
+            f"资源费：**{t_cost}** ｜ 总客损：**{t_loss}** ｜ 综合倍数：**{t_mult}**"
+        )
+
     cols = list(display_df.columns)
     th_list = []
     for i, c in enumerate(cols):
@@ -334,11 +354,13 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main"):
                     style += "background-color:#f8d7da; color:#721c24; font-weight:bold;"
             
             is_pct = any(k in c for k in ["首充率", "大首充占比", "大三充占比", "大三单占比"])
-            if isinstance(val, float):
-                if any(k in c for k in ["首充率", "粉单价"]):
-                    disp_v = f"{val:.2f}%" if "首充率" in c else f"{val:.2f}"
-                elif is_pct:
-                    disp_v = f"{val:.1f}%"
+            is_int_col = any(k in c for k in ["客损", "粉单价", "大首充占比", "大三充占比", "大三单占比"])
+            if isinstance(val, (int, float)):
+                if is_int_col:
+                    iv = int(round(val))
+                    disp_v = f"{iv}%" if is_pct else f"{iv}"
+                elif "首充率" in c:
+                    disp_v = f"{val:.2f}%"
                 else:
                     disp_v = f"{val:.1f}"
             else:
@@ -347,26 +369,6 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main"):
             is_num = "1" if isinstance(val, (int, float)) else "0"
             tds.append(f"<td data-num='{is_num}' style='{style}'>{disp_v}</td>")
         rows_html.append(f"<tr>{''.join(tds)}</tr>")
-
-    if not target_df.empty and "下载" in target_df.columns:
-        loss_col = "客损" if "客损" in target_df.columns else "总客损"
-        t_dl = int(target_df["下载"].sum())
-        t_p1 = int(target_df["首充"].sum()) if "首充" in target_df.columns else 0
-        t_bp1 = int(target_df["大首充"].sum()) if "大首充" in target_df.columns else 0
-        t_p3 = int(target_df["三充"].sum()) if "三充" in target_df.columns else 0
-        t_bp3 = int(target_df["大三充"].sum()) if "大三充" in target_df.columns else 0
-        t_loss = round(float(target_df[loss_col].sum()), 1)
-        t_cost = int(target_df["资源费"].sum()) if "资源费" in target_df.columns else 0
-        t_fp = round(t_cost / t_dl, 2) if t_dl > 0 else 0.0
-        t_mult = round(t_loss / t_cost, 1) if t_cost > 0 else 0.0
-        bp1_pct = round(t_bp1 / t_p1 * 100, 1) if t_p1 > 0 else 0.0
-        bp3_pct = round(t_bp3 / t_p3 * 100, 1) if t_p3 > 0 else 0.0
-
-        st.info(
-            f"📊 **当前筛选全部 {len(target_df)} 条总计** ｜ 下载：**{t_dl}** ｜ 综合粉单价：**{t_fp}** ｜ "
-            f"首充：**{t_p1}**（大首充 **{t_bp1}** / **{bp1_pct}%**）｜ 三充：**{t_p3}**（大三充 **{t_bp3}** / **{bp3_pct}%**）｜ "
-            f"资源费：**{t_cost}** ｜ 总客损：**{t_loss}** ｜ 综合倍数：**{t_mult}**"
-        )
 
     exact_height = min(len(display_df) * 29 + 76, 1360)
     html_code = f"""
@@ -552,6 +554,7 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main"):
     </html>
     """
     st.components.v1.html(html_code, height=exact_height + 6)
+
 
 
     if not target_df.empty and "下载" in target_df.columns:
