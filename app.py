@@ -1,6 +1,8 @@
 import streamlit as st
 import pandas as pd
 import hashlib
+import time
+import hmac
 from supabase import create_client
 from datetime import timedelta, datetime
 from openai import OpenAI
@@ -9,6 +11,29 @@ from sync import run_sync
 SUPABASE_URL = "https://" + "aknmmlwandyvjexilzvs" + ".supabase.co"
 SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFrbm1tbHdhbmR5dmpleGlsenZzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc3MDQzNTIsImV4cCI6MjExMzI4MDM1Mn0.NImrhZqDmZXZ7j6hLDCb8fPmvY9MGIEoj6RUMBphfU0"
 supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
+
+AUTH_SECRET = "dljt_session_2026_secret_key"
+SESSION_TTL = 8 * 3600
+
+def make_auth_token(username: str) -> str:
+    exp = int(time.time()) + SESSION_TTL
+    msg = f"{username}|{exp}".encode("utf-8")
+    sig = hmac.new(AUTH_SECRET.encode("utf-8"), msg, hashlib.sha256).hexdigest()[:24]
+    return f"{username}|{exp}|{sig}"
+
+def verify_auth_token(token: str):
+    try:
+        parts = str(token).split("|")
+        if len(parts) != 3:
+            return None
+        username, exp_s, sig = parts
+        if int(time.time()) > int(exp_s):
+            return None
+        msg = f"{username}|{exp_s}".encode("utf-8")
+        expected = hmac.new(AUTH_SECRET.encode("utf-8"), msg, hashlib.sha256).hexdigest()[:24]
+        return username if hmac.compare_digest(sig, expected) else None
+    except Exception:
+        return None
 
 def get_bj_now():
     return datetime.utcnow() + timedelta(hours=8)
@@ -22,7 +47,8 @@ st.markdown("""
 <style>
     .block-container { padding-top: 1.0rem !important; padding-bottom: 3.5rem !important; max-width: 98% !important; }
     header[data-testid="stHeader"] { background: transparent !important; }
-    [data-testid="stAppDeployButton"], .stAppDeployButton, #MainMenu, footer,
+    [data-testid="stToolbarActions"], [data-testid="stAppDeployButton"],
+    .stAppDeployButton, #MainMenu, footer,
     [data-testid="stStatusWidget"], [data-testid="manage-app-button"],
     div[class*="viewerBadge_container"] {
         display: none !important; visibility: hidden !important;
@@ -38,6 +64,13 @@ st.markdown("""
 if "logged_in_user" not in st.session_state:
     st.session_state.logged_in_user = None
 
+if not st.session_state.logged_in_user and "auth" in st.query_params:
+    valid_user = verify_auth_token(st.query_params["auth"])
+    if valid_user:
+        st.session_state.logged_in_user = valid_user
+
+if st.session_state.logged_in_user:
+    st.query_params["auth"] = make_auth_token(st.session_state.logged_in_user)
 if not st.session_state.logged_in_user:
     st.markdown("<div style='height: 60px;'></div>", unsafe_allow_html=True)
     _, auth_col, _ = st.columns([3.3, 3.4, 3.3])
@@ -57,6 +90,7 @@ if not st.session_state.logged_in_user:
                         u_res = supabase.table("app_users").select("username, password_hash").eq("username", login_u.strip()).execute()
                         if u_res.data and u_res.data[0]["password_hash"] == hash_pwd(login_p):
                             st.session_state.logged_in_user = login_u.strip()
+                            st.query_params["auth"] = make_auth_token(login_u.strip())
                             st.rerun()
                         else:
                             st.error("❌ 用户名或密码错误！")
@@ -86,6 +120,7 @@ if not st.session_state.logged_in_user:
                                 "created_at": get_bj_now().strftime("%Y-%m-%d %H:%M:%S")
                             }).execute()
                             st.session_state.logged_in_user = reg_u.strip()
+                            st.query_params["auth"] = make_auth_token(reg_u.strip())
                             st.success("🎉 注册成功，正在进入系统...")
                             st.rerun()
     st.stop()
@@ -145,6 +180,21 @@ last_up = get_last_updated_cached()
 bj_now = get_bj_now()
 bj_today_str = bj_now.strftime('%Y-%m-%d')
 bj_clock_str = bj_now.strftime('%Y-%m-%d %H:%M')
+
+try:
+    need_auto = True if last_up == "暂无记录" else (bj_now - pd.to_datetime(last_up)).total_seconds() > 900
+    if need_auto:
+        cfg_u = supabase.table("app_config").select("sheet_url").eq("id", 1).execute()
+        s_url = cfg_u.data[0].get("sheet_url") if cfg_u.data else ""
+        if s_url:
+            cnt_auto, _ = run_sync(s_url)
+            if cnt_auto > 0:
+                last_up = bj_now.strftime('%Y-%m-%d %H:%M:%S')
+                supabase.table("app_config").upsert({"id": 1, "last_updated": last_up}).execute()
+                st.cache_data.clear()
+                df = load_all_data()
+except Exception:
+    pass
 with st.sidebar:
     st.markdown("### 🚀 鼎力CPA渠道数据汇总")
     u_c1, u_c2 = st.columns([6.5, 3.5])
@@ -153,6 +203,8 @@ with st.sidebar:
     with u_c2:
         if st.button("退出", key="btn_logout", use_container_width=True):
             st.session_state.logged_in_user = None
+            if "auth" in st.query_params:
+                del st.query_params["auth"]
             st.rerun()
 
     st.markdown(
@@ -167,7 +219,6 @@ with st.sidebar:
     view_tab = st.radio(
         "功能导航",
         ["📊 每日数据统计表", "🏆 粉商汇总", "🏅 倍数排行榜", "🧮 排粉模拟器"],
-
         label_visibility="collapsed"
     )
     st.caption("💡 粉单价(下载单价) = 资源费 ÷ 下载（自动计算）")
@@ -265,10 +316,11 @@ with st.sidebar:
                     st.rerun()
 def add_cpa_ratios(agg):
     agg = agg.copy()
-    agg['粉单价'] = (agg['资源费'] / agg['下载'].replace(0, pd.NA)).fillna(0).round(2)
+    agg['粉单价'] = (agg['资源费'] / agg['下载'].replace(0, pd.NA)).fillna(0).round(0).astype(int)
     agg['首充率(%)'] = (agg['首充'] / agg['下载'].replace(0, pd.NA) * 100).fillna(0).round(2)
-    agg['大首充占比(%)'] = (agg['大首充'] / agg['首充'].replace(0, pd.NA) * 100).fillna(0).round(1)
-    agg['大三充占比(%)'] = (agg['大三充'] / agg['三充'].replace(0, pd.NA) * 100).fillna(0).round(1)
+    agg['大首充占比(%)'] = (agg['大首充'] / agg['首充'].replace(0, pd.NA) * 100).fillna(0).round(0).astype(int)
+    agg['大三充占比(%)'] = (agg['大三充'] / agg['三充'].replace(0, pd.NA) * 100).fillna(0).round(0).astype(int)
+    agg['客损'] = agg['客损'].round(0).astype(int)
     agg['三单客损'] = (agg['客损'] / agg['三充'].replace(0, pd.NA)).fillna(0).round(0).astype(int)
     agg['资源费'] = agg['资源费'].round(0).astype(int)
     agg['预计三单成本'] = (agg['资源费'] / agg['三充'].replace(0, pd.NA)).fillna(0).round(0).astype(int)
@@ -297,14 +349,14 @@ def prepare_clean_df(_df, bj_today_str):
     _df['当天日期'] = _df['record_date'].dt.strftime('%Y-%m-%d')
     daily_all = group_and_calc(_df, ['当天日期', 'channel', 'operator_name', 'method']).sort_values(by=['当天日期', '客损'], ascending=[False, False])
     return _df, bj_today_dt, daily_all
-def render_native_fast_table(target_df, max_rows=1000, tbl_id="main"):
+def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summary=True):
     rename_map = {
         "channel": "渠道", "operator_name": "打手", "method": "姿势",
         "首充率(%)": "首充率", "大首充占比(%)": "大首充占比", "大三充占比(%)": "大三充占比"
     }
     display_df = target_df.rename(columns=rename_map).head(max_rows).reset_index(drop=True)
 
-    if not target_df.empty and "下载" in target_df.columns:
+    if show_summary and not target_df.empty and "下载" in target_df.columns:
         loss_col = "客损" if "客损" in target_df.columns else "总客损"
         t_dl = int(target_df["下载"].sum())
         t_p1 = int(target_df["首充"].sum()) if "首充" in target_df.columns else 0
@@ -554,35 +606,12 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main"):
     </html>
     """
     st.components.v1.html(html_code, height=exact_height + 6)
-
-
-
-    if not target_df.empty and "下载" in target_df.columns:
-        loss_col = "客损" if "客损" in target_df.columns else "总客损"
-        t_dl = int(target_df["下载"].sum())
-        t_p1 = int(target_df["首充"].sum()) if "首充" in target_df.columns else 0
-        t_bp1 = int(target_df["大首充"].sum()) if "大首充" in target_df.columns else 0
-        t_p3 = int(target_df["三充"].sum()) if "三充" in target_df.columns else 0
-        t_bp3 = int(target_df["大三充"].sum()) if "大三充" in target_df.columns else 0
-        t_loss = round(float(target_df[loss_col].sum()), 1)
-        t_cost = int(target_df["资源费"].sum()) if "资源费" in target_df.columns else 0
-        t_fp = round(t_cost / t_dl, 2) if t_dl > 0 else 0.0
-        t_mult = round(t_loss / t_cost, 1) if t_cost > 0 else 0.0
-        bp1_pct = round(t_bp1 / t_p1 * 100, 1) if t_p1 > 0 else 0.0
-        bp3_pct = round(t_bp3 / t_p3 * 100, 1) if t_p3 > 0 else 0.0
-
-        st.info(
-            f"📊 **当前筛选全部 {len(target_df)} 条总计** ｜ 下载：**{t_dl}** ｜ 综合粉单价：**{t_fp}** ｜ "
-            f"首充：**{t_p1}**（大首充 **{t_bp1}** / **{bp1_pct}%**）｜ 三充：**{t_p3}**（大三充 **{t_bp3}** / **{bp3_pct}%**）｜ "
-            f"资源费：**{t_cost}** ｜ 总客损：**{t_loss}** ｜ 综合倍数：**{t_mult}**"
-        )
 if df.empty:
     st.info("👋 暂无数据！请点击左侧边栏底部【🔄 谷歌表格同步设置】粘贴表格链接并同步，或展开【📥 本地表格补充导入】上传 Excel。")
 else:
     df, bj_today_dt, daily_summary = prepare_clean_df(df, bj_today_str)
 
     if view_tab == "📊 每日数据统计表":
-
         quick_range = st.radio(
             "⏱️ 快捷时间范围：",
             ["当天数据", "近3天", "近7天", "近15天", "近30天", "当月", "全部历史", "自选多日"],
@@ -606,7 +635,6 @@ else:
             op_opts = daily_summary['operator_name'].unique() if sel_d_ch == "全部渠道" else daily_summary[daily_summary['channel'] == sel_d_ch]['operator_name'].unique()
             sel_d_op = st.selectbox("筛选打手（仅自己可见）：", ["全部打手"] + list(op_opts), key="d_op")
 
-        # 过滤原始明细集
         sub_raw = df.copy()
         if quick_range == "当天数据":
             sub_raw = sub_raw[sub_raw['当天日期'] == sel_single_dt]
@@ -630,20 +658,19 @@ else:
 
         if quick_range == "当天数据":
             show_d = group_and_calc(sub_raw, ['当天日期', 'channel', 'operator_name', 'method']).sort_values(by='客损', ascending=False)
-            render_native_fast_table(show_d, max_rows=2000, tbl_id="tab1_single")
+            render_native_fast_table(show_d, max_rows=2000, tbl_id="tab1_single", show_summary=True)
         else:
             st.markdown(f"#### 📊 {quick_range} · 渠道-打手-姿势周期总汇总")
             period_agg = group_and_calc(sub_raw, ['channel', 'operator_name', 'method']).sort_values(by='客损', ascending=False)
-            render_native_fast_table(period_agg, max_rows=2000, tbl_id="tab1_period_sum")
+            render_native_fast_table(period_agg, max_rows=2000, tbl_id="tab1_period_sum", show_summary=True)
             st.divider()
             st.markdown(f"#### 📅 {quick_range} · 每日带日期明细")
             daily_agg = group_and_calc(sub_raw, ['当天日期', 'channel', 'operator_name', 'method']).sort_values(by=['当天日期', '客损'], ascending=[False, False])
-            render_native_fast_table(daily_agg, max_rows=3000, tbl_id="tab1_daily_list")
+            render_native_fast_table(daily_agg, max_rows=3000, tbl_id="tab1_daily_list", show_summary=False)
 
     elif view_tab == "🏆 粉商汇总":
-
         ch_range = st.radio(
-            "⏱️ 渠道大盘统计周期：",
+            "⏱️ 粉商汇总统计周期：",
             ["全部历史", "当月", "近3天", "近7天", "近15天", "近30天"],
             horizontal=True,
             key="ch_quick_range"
@@ -656,15 +683,14 @@ else:
         elif ch_range == "近30天": sub_ch = sub_ch[sub_ch['record_date'] >= (bj_today_dt - timedelta(days=29))]
 
         ch_sum = group_and_calc(sub_ch, ['channel']).sort_values(by='客损', ascending=False)
-        render_native_fast_table(ch_sum, max_rows=1000, tbl_id="tab3")
+        render_native_fast_table(ch_sum, max_rows=1000, tbl_id="tab3", show_summary=True)
         if ch_range in ["近3天", "近7天", "近15天", "近30天"]:
             st.divider()
             st.markdown(f"#### 📅 {ch_range} · 渠道每日带日期明细")
             ch_daily = group_and_calc(sub_ch, ['当天日期', 'channel']).sort_values(by=['当天日期', '客损'], ascending=[False, False])
-            render_native_fast_table(ch_daily, max_rows=2000, tbl_id="tab3_daily")
+            render_native_fast_table(ch_daily, max_rows=2000, tbl_id="tab3_daily", show_summary=False)
 
     elif view_tab == "🏅 倍数排行榜":
-
         rank_period = st.radio("📊 选择排行榜周期（严格按北京时间计算）：", ["近30天排行", "15天排行", "7天排行", "3天排行"], horizontal=True, key="rank_p")
         days_map = {"近30天排行": 29, "15天排行": 14, "7天排行": 6, "3天排行": 2}
         min_dl_map = {"近30天排行": 400, "15天排行": 200, "7天排行": 100, "3天排行": 1}
@@ -674,7 +700,8 @@ else:
         def build_rank_table(group_cols):
             r_agg = df_rank.groupby(group_cols, as_index=False).agg(下载=('downloads', 'sum'), 三充=('third_pay', 'sum'), 总客损=('customer_loss', 'sum'), 资源费=('resource_cost', 'sum'))
             r_agg = r_agg[(r_agg['总客损'] > 0) & (r_agg['下载'] >= min_req)].copy()
-            r_agg['粉单价'] = (r_agg['资源费'] / r_agg['下载'].replace(0, pd.NA)).fillna(0).round(2)
+            r_agg['总客损'] = r_agg['总客损'].round(0).astype(int)
+            r_agg['粉单价'] = (r_agg['资源费'] / r_agg['下载'].replace(0, pd.NA)).fillna(0).round(0).astype(int)
             r_agg['三单客损'] = (r_agg['总客损'] / r_agg['三充'].replace(0, pd.NA)).fillna(0).round(0).astype(int)
             r_agg['倍数'] = (r_agg['总客损'] / r_agg['资源费'].replace(0, pd.NA)).fillna(0).round(1)
             r_agg = r_agg.sort_values(by=['倍数', '总客损'], ascending=[False, False]).reset_index(drop=True)
@@ -683,7 +710,7 @@ else:
 
         st.caption(f"📌 当前【{rank_period}】（截止北京时间 {bj_today_str}）上榜门槛：**下载 ≥ {min_req}**（0客损自动剔除）")
         st.markdown(f"#### 🏆 渠道排行榜（{rank_period}）")
-        render_native_fast_table(build_rank_table(['channel']), max_rows=1000, tbl_id="tab4_ch")
+        render_native_fast_table(build_rank_table(['channel']), max_rows=1000, tbl_id="tab4_ch", show_summary=False)
 
         st.divider()
         col_r1, col_r2 = st.columns([6, 4])
@@ -693,7 +720,7 @@ else:
         if sel_r_ch != "全部渠道":
             op_rank_df = op_rank_df[op_rank_df['channel'] == sel_r_ch].reset_index(drop=True)
             op_rank_df['排名'] = range(1, len(op_rank_df) + 1)
-        render_native_fast_table(op_rank_df, max_rows=1000, tbl_id="tab4_op")
+        render_native_fast_table(op_rank_df, max_rows=1000, tbl_id="tab4_op", show_summary=False)
     elif view_tab == "🧮 排粉模拟器":
         st.markdown("#### 🧮 排粉模拟器（粘贴今日排粉组合，一键透视过去 3天 / 7天 / 15天 / 30天 历史表现）")
         sel_windows = st.multiselect(
@@ -750,31 +777,31 @@ else:
                     )
                     m = base_sim.merge(agg, left_on=["渠道", "打手", "姿势"], right_on=["channel", "operator_name", "method"], how="left").fillna(0)
                     out_df[f"{w_label}下载"] = m['_dl'].astype(int)
-                    out_df[f"{w_label}粉单价"] = (m['_cost'] / m['_dl'].replace(0, pd.NA)).fillna(0).round(2)
+                    out_df[f"{w_label}粉单价"] = (m['_cost'] / m['_dl'].replace(0, pd.NA)).fillna(0).round(0).astype(int)
                     out_df[f"{w_label}首充率"] = (m['_p1'] / m['_dl'].replace(0, pd.NA) * 100).fillna(0).round(2)
-                    out_df[f"{w_label}大首冲占比"] = (m['_bp1'] / m['_p1'].replace(0, pd.NA) * 100).fillna(0).round(1)
+                    out_df[f"{w_label}大首冲占比"] = (m['_bp1'] / m['_p1'].replace(0, pd.NA) * 100).fillna(0).round(0).astype(int)
                     out_df[f"{w_label}三单成本"] = (m['_cost'] / m['_p3'].replace(0, pd.NA)).fillna(0).round(0).astype(int)
-                    out_df[f"{w_label}总客损"] = m['_loss'].round(1)
+                    out_df[f"{w_label}总客损"] = m['_loss'].round(0).astype(int)
                     out_df[f"{w_label}三单客损"] = (m['_loss'] / m['_p3'].replace(0, pd.NA)).fillna(0).round(0).astype(int)
                     out_df[f"{w_label}资源倍数"] = (m['_loss'] / m['_cost'].replace(0, pd.NA)).fillna(0).round(1)
 
                     sdl = int(m['_dl'].sum())
                     sp1, sbp1 = int(m['_p1'].sum()), int(m['_bp1'].sum())
                     sp3, sbp3 = int(m['_p3'].sum()), int(m['_bp3'].sum())
-                    sloss = round(float(m['_loss'].sum()), 1)
+                    sloss = int(round(float(m['_loss'].sum())))
                     scost = round(float(m['_cost'].sum()), 1)
-                    sfp = round(scost / sdl, 2) if sdl > 0 else 0.0
+                    sfp = int(round(scost / sdl)) if sdl > 0 else 0
                     smult = round(sloss / scost, 1) if scost > 0 else 0.0
                     tot_summaries.append(
                         f"**【近{w_label}组合总计】** 下载 **{sdl}** ｜ 粉单价 **{sfp}** ｜ 首充率 **{round(sp1/sdl*100,2) if sdl>0 else 0}%** ｜ "
-                        f"大首冲占比 **{round(sbp1/sp1*100,1) if sp1>0 else 0}%** ｜ 大三单占比 **{round(sbp3/sp3*100,1) if sp3>0 else 0}%** ｜ "
+                        f"大首冲占比 **{int(round(sbp1/sp1*100)) if sp1>0 else 0}%** ｜ 大三单占比 **{int(round(sbp3/sp3*100)) if sp3>0 else 0}%** ｜ "
                         f"三单成本 **{int(round(scost/sp3)) if sp3>0 else 0}** ｜ 总客损 **{sloss}** ｜ "
                         f"三单客损 **{int(round(sloss/sp3)) if sp3>0 else 0}** ｜ 资源倍数 **{smult}**"
                     )
 
-                render_native_fast_table(out_df, max_rows=5000, tbl_id="tab5_sim")
                 for line_info in tot_summaries:
                     st.info(line_info)
+                render_native_fast_table(out_df, max_rows=5000, tbl_id="tab5_sim", show_summary=False)
     @st.cache_data(ttl=60)
     def get_ai_memories():
         res = supabase.table("ai_memory").select("id, rule_text").order("id", desc=False).execute()
@@ -794,7 +821,7 @@ else:
         else:
             with st.container(border=True):
                 h1, h2, h3 = st.columns([5.8, 2.2, 2.0])
-                with h1: st.markdown("**🤖 智能助手** *(拖动标题移动)*")
+                with h1: st.markdown("**🤖 智能助手**")
                 with h2:
                     if st.button("清空", key="clear_chat_btn", use_container_width=True):
                         st.session_state.messages = [{"role": "assistant", "content": f"对话已清空！已加载 {len(memories)} 条团队经验。"}]
@@ -821,7 +848,7 @@ else:
                                 st.rerun()
 
                 if "messages" not in st.session_state:
-                    st.session_state.messages = [{"role": "assistant", "content": f"你好！当前北京时间 **{bj_clock_str}**，已加载 **{len(memories)}** 条团队经验。按住窗口**左上角 `↖` 可自由缩放**！"}]
+                    st.session_state.messages = [{"role": "assistant", "content": f"你好！当前北京时间 **{bj_clock_str}**，已加载 **{len(memories)}** 条团队经验。点窗口顶部 **小 / 中 / 大** 可一键切换窗口尺寸！"}]
 
                 chat_box = st.container(height=280)
                 for msg in st.session_state.messages:
@@ -849,23 +876,22 @@ else:
                                 client = OpenAI(api_key=ai_api_key, base_url=b_url)
 
                                 daily_tot = daily_summary.groupby('当天日期', as_index=False).agg(下载=('下载','sum'), 首充=('首充','sum'), 大首充=('大首充','sum'), 一单=('一单','sum'), 三充=('三充','sum'), 大三充=('大三充','sum'), 客损=('客损','sum'), 资源费=('资源费','sum')).sort_values('当天日期', ascending=False)
-                                daily_tot['粉单价'] = (daily_tot['资源费'] / daily_tot['下载'].replace(0, pd.NA)).fillna(0).round(2)
+                                daily_tot['粉单价'] = (daily_tot['资源费'] / daily_tot['下载'].replace(0, pd.NA)).fillna(0).round(0).astype(int)
                                 daily_tot['三单客损'] = (daily_tot['客损'] / daily_tot['三充'].replace(0, pd.NA)).fillna(0).round(0).astype(int)
                                 daily_tot['倍数'] = (daily_tot['客损'] / daily_tot['资源费'].replace(0, pd.NA)).fillna(0).round(1)
 
                                 all_ch_tot = daily_summary.groupby('channel', as_index=False).agg(下载=('下载','sum'), 首充=('首充','sum'), 大首充=('大首充','sum'), 三充=('三充','sum'), 大三充=('大三充','sum'), 客损=('客损','sum'), 资源费=('资源费','sum')).sort_values('客损', ascending=False)
-                                all_ch_tot['粉单价'] = (all_ch_tot['资源费'] / all_ch_tot['下载'].replace(0, pd.NA)).fillna(0).round(2)
+                                all_ch_tot['粉单价'] = (all_ch_tot['资源费'] / all_ch_tot['下载'].replace(0, pd.NA)).fillna(0).round(0).astype(int)
                                 all_ch_tot['倍数'] = (all_ch_tot['客损'] / all_ch_tot['资源费'].replace(0, pd.NA)).fillna(0).round(1)
 
                                 all_op_tot = daily_summary.groupby(['channel', 'operator_name', 'method'], as_index=False).agg(下载=('下载','sum'), 首充=('首充','sum'), 大首充=('大首充','sum'), 三充=('三充','sum'), 大三充=('大三充','sum'), 客损=('客损','sum'), 资源费=('资源费','sum')).sort_values('客损', ascending=False)
-                                all_op_tot['粉单价'] = (all_op_tot['资源费'] / all_op_tot['下载'].replace(0, pd.NA)).fillna(0).round(2)
+                                all_op_tot['粉单价'] = (all_op_tot['资源费'] / all_op_tot['下载'].replace(0, pd.NA)).fillna(0).round(0).astype(int)
                                 all_op_tot['三单客损'] = (all_op_tot['客损'] / all_op_tot['三充'].replace(0, pd.NA)).fillna(0).round(0).astype(int)
                                 all_op_tot['倍数'] = (all_op_tot['客损'] / all_op_tot['资源费'].replace(0, pd.NA)).fillna(0).round(1)
 
                                 mem_text = "\n".join([f"{idx+1}. {m['rule_text']}" for idx, m in enumerate(memories)]) if memories else "暂无额外经验"
-                                sys_instruction = f"你是拥有全库数据权限的专业渠道投放数据分析师。公式：粉单价(下载单价)=资源费/下载(2位小数)，预估资源倍数=客损/资源费(1位小数)，三单客损=客损/三充(取整)，大首充/大三充指年龄大于23岁(24岁及以上)。\n【全团队共同灌输的核心业务经验】：\n{mem_text}"
+                                sys_instruction = f"你是拥有全库数据权限的专业渠道投放数据分析师。公式：粉单价(下载单价)=资源费/下载(取整)，预估资源倍数=客损/资源费(1位小数)，三单客损=客损/三充(取整)，大首充/大三充指年龄大于23岁(24岁及以上)。\n【全团队共同灌输的核心业务经验】：\n{mem_text}"
                                 ctx = f"当前北京时间：{bj_clock_str}\n【全库每日大盘汇总】：\n{daily_tot.to_csv(index=False)}\n【全库渠道汇总】：\n{all_ch_tot.to_csv(index=False)}\n【全库打手姿势前150】：\n{all_op_tot.head(150).to_csv(index=False)}"
-
 
                                 res = client.chat.completions.create(model=m_name, messages=[{"role": "system", "content": sys_instruction}, {"role": "user", "content": f"{ctx}\n\n问题：{prompt}"}])
                                 reply = res.choices[0].message.content
@@ -892,21 +918,16 @@ else:
                         });
                     } else {
                         const applySize = (w, h) => {
-                            targetEl.style.width = w + "px";
-                            targetEl.style.height = h + "px";
-                            targetEl.style.left = "auto";
-                            targetEl.style.top = "auto";
-                            targetEl.style.right = "24px";
-                            targetEl.style.bottom = "80px";
+                            targetEl.style.width = w + "px"; targetEl.style.height = h + "px";
+                            targetEl.style.left = "auto"; targetEl.style.top = "auto";
+                            targetEl.style.right = "24px"; targetEl.style.bottom = "80px";
                             targetEl.querySelectorAll('div').forEach(d => {
                                 if (d.style && d.style.height && d.style.height.includes('px') && parseInt(d.style.height) >= 200 && d !== targetEl) {
                                     const innerH = Math.max(180, h - 185);
-                                    d.style.height = innerH + "px";
-                                    d.style.maxHeight = innerH + "px";
+                                    d.style.height = innerH + "px"; d.style.maxHeight = innerH + "px";
                                 }
                             });
                         };
-
                         Object.assign(targetEl.style, {
                             position: "fixed", bottom: "80px", right: "24px", zIndex: "99999",
                             maxWidth: "94vw", maxHeight: "88vh", backgroundColor: "#ffffff",
@@ -915,55 +936,53 @@ else:
                             transition: "width 0.15s ease, height 0.15s ease"
                         });
                         applySize(420, 480);
-
                         const topBar = doc.createElement('div');
                         Object.assign(topBar.style, {
                             position: 'absolute', top: '0', left: '0', right: '0', height: '30px',
                             backgroundColor: '#f1f5f9', borderBottom: '1px solid #e2e8f0',
                             display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                            padding: '0 10px', cursor: 'move', userSelect: 'none', zIndex: '20', fontSize: '12px', color: '#475569'
+                        const topBar = doc.createElement('div');
+                        Object.assign(topBar.style, {
+                            position: 'absolute', top: '0', left: '0', right: '0', height: '30px',
+                            backgroundColor: '#f1f5f9', borderBottom: '1px solid #e2e8f0',
+                            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                            padding: '0 10px', cursor: 'move', userSelect: 'none', zIndex: '20',
+                            fontSize: '12px', color: '#475569'
                         });
-                        topBar.innerHTML = `
-                            <span>✥ 按住此处拖动</span>
-                            <div style="display:flex; gap:4px;">
-                                <button id="szS" style="border:1px solid #cbd5e1; background:#fff; border-radius:4px; padding:1px 7px; cursor:pointer; font-size:11px;">小</button>
-                                <button id="szM" style="border:1px solid #cbd5e1; background:#fff; border-radius:4px; padding:1px 7px; cursor:pointer; font-size:11px;">中</button>
-                                <button id="szL" style="border:1px solid #cbd5e1; background:#fff; border-radius:4px; padding:1px 7px; cursor:pointer; font-size:11px;">大</button>
-                            </div>
-                        `;
+                        const titleSpan = doc.createElement('span');
+                        titleSpan.textContent = '✥ 按住此处拖动';
+                        const btnBox = doc.createElement('div');
+                        Object.assign(btnBox.style, { display: 'flex', gap: '4px' });
+                        [['小', 400, 460], ['中', 620, 620], ['大', 880, 760]].forEach(([lbl, w, h]) => {
+                            const b = doc.createElement('button');
+                            b.textContent = lbl;
+                            Object.assign(b.style, {
+                                border: '1px solid #cbd5e1', background: '#fff', borderRadius: '4px',
+                                padding: '1px 7px', cursor: 'pointer', fontSize: '11px'
+                            });
+                            b.onclick = (e) => { e.stopPropagation(); applySize(w, h); };
+                            btnBox.appendChild(b);
+                        });
+                        topBar.appendChild(titleSpan);
+                        topBar.appendChild(btnBox);
                         targetEl.appendChild(topBar);
-
-                        topBar.querySelector('#szS').onclick = (e) => { e.stopPropagation(); applySize(400, 460); };
-                        topBar.querySelector('#szM').onclick = (e) => { e.stopPropagation(); applySize(620, 620); };
-                        topBar.querySelector('#szL').onclick = (e) => { e.stopPropagation(); applySize(880, 760); };
 
                         let dragging = false, sx = 0, sy = 0, ol = 0, ot = 0;
                         topBar.addEventListener("mousedown", (e) => {
                             if (e.target.tagName === "BUTTON") return;
-                            dragging = true;
-                            targetEl.style.transition = "none";
+                            dragging = true; targetEl.style.transition = "none";
                             const r = targetEl.getBoundingClientRect();
-                            targetEl.style.left = r.left + "px";
-                            targetEl.style.top = r.top + "px";
-                            targetEl.style.right = "auto";
-                            targetEl.style.bottom = "auto";
-                            sx = e.clientX; sy = e.clientY; ol = r.left; ot = r.top;
-                            e.preventDefault();
+                            targetEl.style.left = r.left + "px"; targetEl.style.top = r.top + "px";
+                            targetEl.style.right = "auto"; targetEl.style.bottom = "auto";
+                            sx = e.clientX; sy = e.clientY; ol = r.left; ot = r.top; e.preventDefault();
                         });
                         doc.addEventListener("mousemove", (e) => {
                             if (!dragging) return;
-                            const maxL = window.parent.innerWidth - 100;
-                            const maxT = window.parent.innerHeight - 60;
-                            const nl = Math.min(Math.max(0, ol + e.clientX - sx), maxL);
-                            const nt = Math.min(Math.max(0, ot + e.clientY - sy), maxT);
-                            targetEl.style.left = nl + "px";
-                            targetEl.style.top = nt + "px";
+                            targetEl.style.left = Math.min(Math.max(0, ol + e.clientX - sx), window.parent.innerWidth - 100) + "px";
+                            targetEl.style.top = Math.min(Math.max(0, ot + e.clientY - sy), window.parent.innerHeight - 60) + "px";
                         });
                         doc.addEventListener("mouseup", () => {
-                            if (dragging) {
-                                dragging = false;
-                                targetEl.style.transition = "width 0.15s ease, height 0.15s ease";
-                            }
+                            if (dragging) { dragging = false; targetEl.style.transition = "width 0.15s ease, height 0.15s ease"; }
                         });
                     }
                 }
@@ -972,4 +991,3 @@ else:
     })();
     </script>
     """, height=0, width=0)
-
