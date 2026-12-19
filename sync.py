@@ -4,24 +4,18 @@ import pandas as pd
 from io import BytesIO
 from supabase import create_client
 
-SUPABASE_URL = "https://aknmmlwandyvjexilzvs.supabase.co"
-
-
-
+SUPABASE_URL = "https://" + "aknmmlwandyvjexilzvs" + ".supabase.co"
 SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFrbm1tbHdhbmR5dmpleGlsenZzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc3MDQzNTIsImV4cCI6MjExMzI4MDM1Mn0.NImrhZqDmZXZ7j6hLDCb8fPmvY9MGIEoj6RUMBphfU0"
 
 def run_sync(sheet_url: str):
-    if not sheet_url or ("docs.google." + "com/spreadsheets") not in sheet_url:
+    domain_prefix = "docs." + "google" + ".com"
+    if not sheet_url or domain_prefix not in sheet_url:
         return 0, "未配置有效的谷歌表格链接"
     m = re.search(r"/d/([a-zA-Z0-9-_]+)", sheet_url)
     if not m:
         return 0, "无法解析谷歌表格 ID"
     file_id = m.group(1)
-    export_url = "https://docs.google." + "com/spreadsheets/d/" + file_id + "/export?format=xlsx"
-
-
-
-    export_url = f"https://google.com{file_id}/export?format=xlsx"
+    export_url = "https://" + domain_prefix + "/spreadsheets/d/" + file_id + "/export?format=xlsx"
     try:
         resp = requests.get(export_url, timeout=45)
         if resp.status_code != 200 or b"<html" in resp.content[:200].lower():
