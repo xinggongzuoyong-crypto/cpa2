@@ -348,6 +348,26 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main"):
             tds.append(f"<td data-num='{is_num}' style='{style}'>{disp_v}</td>")
         rows_html.append(f"<tr>{''.join(tds)}</tr>")
 
+    if not target_df.empty and "下载" in target_df.columns:
+        loss_col = "客损" if "客损" in target_df.columns else "总客损"
+        t_dl = int(target_df["下载"].sum())
+        t_p1 = int(target_df["首充"].sum()) if "首充" in target_df.columns else 0
+        t_bp1 = int(target_df["大首充"].sum()) if "大首充" in target_df.columns else 0
+        t_p3 = int(target_df["三充"].sum()) if "三充" in target_df.columns else 0
+        t_bp3 = int(target_df["大三充"].sum()) if "大三充" in target_df.columns else 0
+        t_loss = round(float(target_df[loss_col].sum()), 1)
+        t_cost = int(target_df["资源费"].sum()) if "资源费" in target_df.columns else 0
+        t_fp = round(t_cost / t_dl, 2) if t_dl > 0 else 0.0
+        t_mult = round(t_loss / t_cost, 1) if t_cost > 0 else 0.0
+        bp1_pct = round(t_bp1 / t_p1 * 100, 1) if t_p1 > 0 else 0.0
+        bp3_pct = round(t_bp3 / t_p3 * 100, 1) if t_p3 > 0 else 0.0
+
+        st.info(
+            f"📊 **当前筛选全部 {len(target_df)} 条总计** ｜ 下载：**{t_dl}** ｜ 综合粉单价：**{t_fp}** ｜ "
+            f"首充：**{t_p1}**（大首充 **{t_bp1}** / **{bp1_pct}%**）｜ 三充：**{t_p3}**（大三充 **{t_bp3}** / **{bp3_pct}%**）｜ "
+            f"资源费：**{t_cost}** ｜ 总客损：**{t_loss}** ｜ 综合倍数：**{t_mult}**"
+        )
+
     exact_height = min(len(display_df) * 29 + 76, 1360)
     html_code = f"""
     <!DOCTYPE html>
@@ -395,9 +415,9 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main"):
         const sbar = document.getElementById('sbar');
         let isDown = false, startCell = null, selBounds = null;
         function getCoords(td) {{ return {{ r: td.parentElement.rowIndex, c: td.cellIndex }}; }}
-   function clearSel() {{
-       tbl.querySelectorAll('td.sel').forEach(el => el.classList.remove('sel', 'sel-t', 'sel-b', 'sel-l', 'sel-r'));
-   }}
+        function clearSel() {{
+            tbl.querySelectorAll('td.sel').forEach(el => el.classList.remove('sel', 'sel-t', 'sel-b', 'sel-l', 'sel-r'));
+        }}
 
         function getSelectedTSV() {{
             if (!selBounds) return "";
@@ -532,6 +552,7 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main"):
     </html>
     """
     st.components.v1.html(html_code, height=exact_height + 6)
+
 
     if not target_df.empty and "下载" in target_df.columns:
         loss_col = "客损" if "客损" in target_df.columns else "总客损"
