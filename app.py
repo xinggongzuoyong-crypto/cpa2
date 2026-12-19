@@ -823,8 +823,8 @@ else:
                             position: "fixed", bottom: "110px", right: "24px", zIndex: "99999",
                             width: "420px", height: "480px", minWidth: "320px", minHeight: "360px",
                             maxWidth: "95vw", maxHeight: "90vh", backgroundColor: "#ffffff",
-                            borderRadius: "12px", boxShadow: "0 10px 35px rgba(0,0,0,0.22)",
-                            overflow: "hidden", paddingTop: "14px"
+                            borderRadius: "12px", boxShadow: "0 10px 35px rgba(0,0,0,0.25)",
+                            border: "1px solid #cbd5e1", overflow: "hidden", paddingTop: "14px"
                         });
                         const syncInnerHeight = (boxHeight) => {
                             targetEl.querySelectorAll('div').forEach(d => {
@@ -884,4 +884,5 @@ else:
     })();
     </script>
     """, height=0, width=0)
+
 
