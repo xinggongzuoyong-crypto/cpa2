@@ -2,6 +2,7 @@ import re
 import requests
 import pandas as pd
 from io import BytesIO
+from datetime import datetime, timedelta
 from supabase import create_client
 
 SUPABASE_URL = "https://" + "aknmmlwandyvjexilzvs" + ".supabase.co"
@@ -51,7 +52,6 @@ def run_sync(sheet_url: str):
         val = str(row[i]).replace('\u3000', ' ').strip()
         return d if val in ["nan", "None", ""] else val
 
-    # 1. 自动扫描非“鼎力cpa”的正常粉商，建立【打手后缀 -> (真实渠道, 真实打手名)】映射表
     suffix_to_real = {}
     main_rows = df_main.values.tolist()[1:]
     for row in main_rows:
@@ -88,6 +88,9 @@ def run_sync(sheet_url: str):
                 big_first_map[k] = big_first_map.get(k, 0) + p1
                 big_third_map[k] = big_third_map.get(k, 0) + p3
 
+    bj_now = datetime.utcnow() + timedelta(hours=8)
+    cutoff_str = (bj_now - timedelta(days=30)).strftime('%Y-%m-%d')
+
     records = []
     for row_idx, row in enumerate(main_rows):
         if len(row) < 13: continue
@@ -96,6 +99,8 @@ def run_sync(sheet_url: str):
             continue
         try: rec_date = pd.to_datetime(raw_d).strftime('%Y-%m-%d')
         except: continue
+        if rec_date < cutoff_str:
+            continue
         code_id = c_str(row, 2)
         card_k = c_str(row, 8)
         ch, op = normalize_ch_op(c_str(row, 9, "未知渠道"), c_str(row, 10, "未知打手"))
@@ -113,7 +118,7 @@ def run_sync(sheet_url: str):
         if dl == 0 and p1 == 0 and p3 == 0 and loss == 0 and rcost == 0 and ch == "未知渠道":
             continue
         k = (rec_date, card_k, ch, op, mtd)
-        op_id = f"{rec_date}_{code_id}_{card_k}_{row_idx}"
+        op_id = f"{file_id}_{rec_date}_{code_id}_{card_k}_{row_idx}"
         records.append({
             "op_id": op_id, "record_date": rec_date, "return_date": rec_date,
             "card_key": card_k, "channel": ch, "operator_name": op, "method": mtd,
@@ -124,19 +129,22 @@ def run_sync(sheet_url: str):
         })
 
     if not records:
-        return 0, f"在【{main_sheet}】中未解析到有效数据行"
+        return 0, f"在【{main_sheet}】中未解析到最近30天内的有效数据"
 
     supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
-    supabase.table("channel_stats").delete().neq("op_id", "").execute()
+    # 1. 只更新当前表格 ID 的记录，保留跨月历史记录
+    supabase.table("channel_stats").delete().like("op_id", f"{file_id}_%").execute()
+    # 2. 自动清理数据库中超出 30 天的过期历史记录
+    supabase.table("channel_stats").delete().lt("record_date", cutoff_str).execute()
+
     for i in range(0, len(records), 500):
         supabase.table("channel_stats").upsert(records[i:i+500]).execute()
-    return len(records), f"已从【{main_sheet}】成功同步（已自动合并鼎力cpa余粉）"
+    return len(records), f"已从【{main_sheet}】同步（自动保留近30天数据）"
 
 if __name__ == "__main__":
     sb = create_client(SUPABASE_URL, SUPABASE_KEY)
     cfg = sb.table("app_config").select("sheet_url").eq("id", 1).execute()
     if cfg.data and cfg.data[0].get("sheet_url"):
-        from datetime import datetime, timedelta
         c, m = run_sync(cfg.data[0]["sheet_url"])
         if c > 0:
             now_s = (datetime.utcnow() + timedelta(hours=8)).strftime('%Y-%m-%d %H:%M:%S')
