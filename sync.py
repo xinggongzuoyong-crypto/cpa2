@@ -51,6 +51,25 @@ def run_sync(sheet_url: str):
         val = str(row[i]).replace('\u3000', ' ').strip()
         return d if val in ["nan", "None", ""] else val
 
+    # 1. 自动扫描非“鼎力cpa”的正常粉商，建立【打手后缀 -> (真实渠道, 真实打手名)】映射表
+    suffix_to_real = {}
+    main_rows = df_main.values.tolist()[1:]
+    for row in main_rows:
+        if len(row) < 11: continue
+        ch_tmp = c_str(row, 9)
+        op_tmp = c_str(row, 10)
+        if ch_tmp and "鼎力" not in ch_tmp and "/" in op_tmp:
+            sfx = op_tmp.split("/", 1)[1].strip()
+            if sfx:
+                suffix_to_real[sfx] = (ch_tmp, op_tmp)
+
+    def normalize_ch_op(ch_raw, op_raw):
+        if ("鼎力" in ch_raw or "鼎力" in op_raw) and "/" in op_raw:
+            sfx = op_raw.split("/", 1)[1].strip()
+            if sfx in suffix_to_real:
+                return suffix_to_real[sfx]
+        return ch_raw, op_raw
+
     big_first_map = {}
     big_third_map = {}
     if not df_detail.empty:
@@ -59,8 +78,7 @@ def run_sync(sheet_url: str):
             try: d_date = pd.to_datetime(str(row[1]).strip()).strftime('%Y-%m-%d')
             except: continue
             d_card = c_str(row, 9)
-            d_ch = c_str(row, 10)
-            d_op = c_str(row, 11)
+            d_ch, d_op = normalize_ch_op(c_str(row, 10), c_str(row, 11))
             d_m = c_str(row, 12)
             age = c_int(row, 13)
             p1 = c_int(row, 15)
@@ -71,7 +89,7 @@ def run_sync(sheet_url: str):
                 big_third_map[k] = big_third_map.get(k, 0) + p3
 
     records = []
-    for row_idx, row in enumerate(df_main.values.tolist()[1:]):
+    for row_idx, row in enumerate(main_rows):
         if len(row) < 13: continue
         raw_d = str(row[0]).strip()
         if "粉量" in raw_d or "当天日期" in raw_d or "合计" in raw_d or "总计" in raw_d:
@@ -80,8 +98,7 @@ def run_sync(sheet_url: str):
         except: continue
         code_id = c_str(row, 2)
         card_k = c_str(row, 8)
-        ch = c_str(row, 9, "未知渠道")
-        op = c_str(row, 10, "未知打手")
+        ch, op = normalize_ch_op(c_str(row, 9, "未知渠道"), c_str(row, 10, "未知打手"))
         mtd = c_str(row, 11, "未知姿势")
         dl = c_int(row, 12)
         p1 = c_int(row, 13)
@@ -113,7 +130,7 @@ def run_sync(sheet_url: str):
     supabase.table("channel_stats").delete().neq("op_id", "").execute()
     for i in range(0, len(records), 500):
         supabase.table("channel_stats").upsert(records[i:i+500]).execute()
-    return len(records), f"已从【{main_sheet}】成功同步"
+    return len(records), f"已从【{main_sheet}】成功同步（已自动合并鼎力cpa余粉）"
 
 if __name__ == "__main__":
     sb = create_client(SUPABASE_URL, SUPABASE_KEY)
