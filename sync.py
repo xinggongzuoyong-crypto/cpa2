@@ -12,12 +12,12 @@ SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJ
 
 def run_sync(sheet_url: str):
     if not sheet_url or ("docs.google." + "com/spreadsheets") not in sheet_url:
-
         return 0, "未配置有效的谷歌表格链接"
     m = re.search(r"/d/([a-zA-Z0-9-_]+)", sheet_url)
     if not m:
         return 0, "无法解析谷歌表格 ID"
-    export_url = "https://docs.google." + f"com/spreadsheets/d/{file_id}/export?format=xlsx"
+    file_id = m.group(1)
+    export_url = "https://docs.google." + "com/spreadsheets/d/" + file_id + "/export?format=xlsx"
 
 
     export_url = f"https://google.com{file_id}/export?format=xlsx"
