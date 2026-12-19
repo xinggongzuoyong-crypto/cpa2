@@ -1,0 +1,119 @@
+import re
+import requests
+import pandas as pd
+from io import BytesIO
+from supabase import create_client
+
+SUPABASE_URL = "https://" + "aknmmlwandyvjexllzvs" + ".supabase.co"
+SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFrbm1tbHdhbmR5dmpleGlsenZzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc3MDQzNTIsImV4cCI6MjExMzI4MDM1Mn0.NImrhZqDmZXZ7j6hLDCb8fPmvY9MGIEoj6RUMBphfU0"
+
+def run_sync(sheet_url: str):
+    if not sheet_url or "https://google.com" not in sheet_url:
+        return 0, "未配置有效的谷歌表格链接"
+    m = re.search(r"/d/([a-zA-Z0-9-_]+)", sheet_url)
+    if not m:
+        return 0, "无法解析谷歌表格 ID"
+    file_id = m.group(1)
+    export_url = f"https://google.com{file_id}/export?format=xlsx"
+    try:
+        resp = requests.get(export_url, timeout=45)
+        if resp.status_code != 200 or b"<html" in resp.content[:200].lower():
+            return 0, "谷歌表格下载失败！请确认已开启【知道链接的任何人可查看】。"
+    except Exception as e:
+        return 0, f"网络请求异常：{e}"
+
+    try:
+        excel_file = BytesIO(resp.content)
+        sheet_names = pd.ExcelFile(excel_file).sheet_names
+        df_main = pd.read_excel(excel_file, sheet_name=sheet_names[0], header=None)
+        df_detail = pd.read_excel(excel_file, sheet_name=sheet_names[1], header=None) if len(sheet_names) > 1 else pd.DataFrame()
+    except Exception as e:
+        return 0, f"解析表格失败：{e}"
+
+    def c_int(row, i):
+        if i >= len(row): return 0
+        v = str(row[i]).strip().replace(',', '')
+        try: return int(float(v)) if v and v not in ["nan", "None"] else 0
+        except: return 0
+
+    def c_flt(row, i):
+        if i >= len(row): return 0.0
+        v = str(row[i]).strip().replace(',', '')
+        try: return float(v) if v and v not in ["nan", "None"] else 0.0
+        except: return 0.0
+
+    def c_str(row, i, d=""):
+        if i >= len(row): return d
+        val = str(row[i]).replace('\u3000', ' ').strip()
+        return d if val in ["nan", "None", ""] else val
+
+    big_first_map = {}
+    big_third_map = {}
+    if not df_detail.empty:
+        for row in df_detail.values.tolist()[1:]:
+            if len(row) < 19: continue
+            try: d_date = pd.to_datetime(str(row[1]).strip()).strftime('%Y-%m-%d')
+            except: continue
+            d_card = c_str(row, 9)
+            d_ch = c_str(row, 10)
+            d_op = c_str(row, 11)
+            d_m = c_str(row, 12)
+            age = c_int(row, 13)
+            p1 = c_int(row, 15)
+            p3 = c_int(row, 18)
+            if age > 23:
+                k = (d_date, d_card, d_ch, d_op, d_m)
+                big_first_map[k] = big_first_map.get(k, 0) + p1
+                big_third_map[k] = big_third_map.get(k, 0) + p3
+
+    records = []
+    for row_idx, row in enumerate(df_main.values.tolist()[1:]):
+        if len(row) < 13: continue
+        try: rec_date = pd.to_datetime(str(row[0]).strip()).strftime('%Y-%m-%d')
+        except: continue
+        code_id = c_str(row, 2)
+        card_k = c_str(row, 8)
+        ch = c_str(row, 9, "未知渠道")
+        op = c_str(row, 10, "未知打手")
+        mtd = c_str(row, 11, "未知姿势")
+        dl = c_int(row, 12)
+        p1 = c_int(row, 13)
+        s1 = c_int(row, 14)
+        s2 = c_int(row, 15)
+        p3 = c_int(row, 16)
+        p4 = c_int(row, 17)
+        p5 = c_int(row, 18)
+        p6 = c_int(row, 19)
+        loss = c_flt(row, 20)
+        rcost = c_flt(row, 22)
+        if dl == 0 and p1 == 0 and p3 == 0 and loss == 0 and rcost == 0 and ch == "未知渠道":
+            continue
+        k = (rec_date, card_k, ch, op, mtd)
+        op_id = f"{rec_date}_{code_id}_{card_k}_{row_idx}"
+        records.append({
+            "op_id": op_id, "record_date": rec_date, "return_date": rec_date,
+            "card_key": card_k, "channel": ch, "operator_name": op, "method": mtd,
+            "downloads": dl, "first_pay": p1, "big_first_pay": big_first_map.get(k, 0),
+            "second_pay": s1, "third_pay": p3, "big_third_pay": big_third_map.get(k, 0),
+            "fourth_pay": p4, "fifth_pay": p5, "sixth_pay": p6,
+            "customer_loss": loss, "resource_cost": rcost
+        })
+
+    if not records:
+        return 0, "未解析到有效数据行"
+
+    supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
+    supabase.table("channel_stats").delete().neq("op_id", "").execute()
+    for i in range(0, len(records), 500):
+        supabase.table("channel_stats").upsert(records[i:i+500]).execute()
+    return len(records), "同步成功"
+
+if __name__ == "__main__":
+    sb = create_client(SUPABASE_URL, SUPABASE_KEY)
+    cfg = sb.table("app_config").select("sheet_url").eq("id", 1).execute()
+    if cfg.data and cfg.data[0].get("sheet_url"):
+        from datetime import datetime, timedelta
+        c, m = run_sync(cfg.data[0]["sheet_url"])
+        if c > 0:
+            now_s = (datetime.utcnow() + timedelta(hours=8)).strftime('%Y-%m-%d %H:%M:%S')
+            sb.table("app_config").upsert({"id": 1, "last_updated": now_s}).execute()
