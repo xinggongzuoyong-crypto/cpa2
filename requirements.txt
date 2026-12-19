@@ -1,0 +1,6 @@
+streamlit
+pandas
+supabase
+openpyxl
+requests
+openai
