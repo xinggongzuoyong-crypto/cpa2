@@ -19,6 +19,7 @@ def run_sync(sheet_url: str):
         return 0, "无法解析谷歌表格 ID"
     export_url = "https://docs.google." + f"com/spreadsheets/d/{file_id}/export?format=xlsx"
 
+
     export_url = f"https://google.com{file_id}/export?format=xlsx"
     try:
         resp = requests.get(export_url, timeout=45)
