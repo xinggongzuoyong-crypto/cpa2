@@ -26,8 +26,11 @@ def run_sync(sheet_url: str):
     try:
         excel_file = BytesIO(resp.content)
         sheet_names = pd.ExcelFile(excel_file).sheet_names
-        df_main = pd.read_excel(excel_file, sheet_name=sheet_names[0], header=None)
-        df_detail = pd.read_excel(excel_file, sheet_name=sheet_names[1], header=None) if len(sheet_names) > 1 else pd.DataFrame()
+        main_sheet = next((s for s in sheet_names if "CPA渠道" in s or ("CPA" in s.upper() and "汇总" not in s)), sheet_names[1] if len(sheet_names) > 1 else sheet_names[0])
+        detail_sheet = next((s for s in sheet_names if "首充" in s and "客损" in s), sheet_names[2] if len(sheet_names) > 2 else None)
+
+        df_main = pd.read_excel(excel_file, sheet_name=main_sheet, header=None)
+        df_detail = pd.read_excel(excel_file, sheet_name=detail_sheet, header=None) if detail_sheet else pd.DataFrame()
     except Exception as e:
         return 0, f"解析表格失败：{e}"
 
@@ -104,13 +107,13 @@ def run_sync(sheet_url: str):
         })
 
     if not records:
-        return 0, "未解析到有效数据行"
+        return 0, f"在【{main_sheet}】中未解析到有效数据行"
 
     supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
     supabase.table("channel_stats").delete().neq("op_id", "").execute()
     for i in range(0, len(records), 500):
         supabase.table("channel_stats").upsert(records[i:i+500]).execute()
-    return len(records), "同步成功"
+    return len(records), f"已从【{main_sheet}】成功同步"
 
 if __name__ == "__main__":
     sb = create_client(SUPABASE_URL, SUPABASE_KEY)
