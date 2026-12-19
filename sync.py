@@ -69,24 +69,24 @@ def run_sync(sheet_url: str):
 
     records = []
     for row_idx, row in enumerate(df_main.values.tolist()[1:]):
-        if len(row) < 13: continue
+        if len(row) < 12: continue
         try: rec_date = pd.to_datetime(str(row[0]).strip()).strftime('%Y-%m-%d')
         except: continue
         code_id = c_str(row, 2)
-        card_k = c_str(row, 8)
-        ch = c_str(row, 9, "未知渠道")
-        op = c_str(row, 10, "未知打手")
-        mtd = c_str(row, 11, "未知姿势")
-        dl = c_int(row, 12)
-        p1 = c_int(row, 13)
-        s1 = c_int(row, 14)
-        s2 = c_int(row, 15)
-        p3 = c_int(row, 16)
-        p4 = c_int(row, 17)
-        p5 = c_int(row, 18)
-        p6 = c_int(row, 19)
-        loss = c_flt(row, 20)
-        rcost = c_flt(row, 22)
+        card_k = c_str(row, 7)
+        ch = c_str(row, 8, "未知渠道")
+        op = c_str(row, 9, "未知打手")
+        mtd = c_str(row, 10, "未知姿势")
+        dl = c_int(row, 11)
+        p1 = c_int(row, 12)
+        s1 = c_int(row, 13)
+        s2 = c_int(row, 14)
+        p3 = c_int(row, 15)
+        p4 = c_int(row, 16)
+        p5 = c_int(row, 17)
+        p6 = c_int(row, 18)
+        loss = c_flt(row, 19)
+        rcost = c_flt(row, 21)
         if dl == 0 and p1 == 0 and p3 == 0 and loss == 0 and rcost == 0 and ch == "未知渠道":
             continue
         k = (rec_date, card_k, ch, op, mtd)
