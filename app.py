@@ -420,7 +420,7 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summa
             tds.append(f"<td data-num='{is_num}' style='{style}'>{disp_v}</td>")
         rows_html.append(f"<tr>{''.join(tds)}</tr>")
 
-    exact_height = min(len(display_df) * 29 + 76, 1360)
+    exact_height = min(len(display_df) * 29 + 106, 660)
     html_code = f"""
     <!DOCTYPE html>
     <html>
@@ -461,6 +461,8 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summa
                 <tbody>{''.join(rows_html)}</tbody>
             </table>
         </div>
+        <div id="floatTip" style="display:none; position:fixed; z-index:999999; background:rgba(15,23,42,0.92); color:#fff; padding:5px 10px; border-radius:6px; font-size:12px; pointer-events:none; box-shadow:0 4px 12px rgba(0,0,0,0.25); white-space:nowrap;"></div>
+
         <div class="status-bar" id="sbar">
             <span>💡 鼠标拖选格子自动算<b>总和/平均/计数</b>，按 <b>Ctrl+C</b> 可直接复制到 Excel</span>
             <div>
@@ -526,6 +528,23 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summa
             if (tsv) execCopyText(tsv, "已复制选中区域，可直接粘贴到 Excel！");
         }}
 
+        const floatTip = document.getElementById('floatTip');
+        let lastMouseX = 0, lastMouseY = 0;
+        function posFloatTip(x, y) {{
+            if (!floatTip || floatTip.style.display === 'none') return;
+            const left = Math.min(x + 14, window.innerWidth - floatTip.offsetWidth - 10);
+            const top = Math.min(y + 18, window.innerHeight - floatTip.offsetHeight - 10);
+            floatTip.style.left = Math.max(6, left) + 'px';
+            floatTip.style.top = Math.max(6, top) + 'px';
+        }}
+        document.addEventListener('mousemove', (e) => {{
+            lastMouseX = e.clientX;
+            lastMouseY = e.clientY;
+            if (isDown && floatTip && floatTip.style.display !== 'none') {{
+                posFloatTip(lastMouseX, lastMouseY);
+            }}
+        }});
+
         function updateSum() {{
             const sels = Array.from(tbl.querySelectorAll('td.sel'));
             let nums = [];
@@ -539,35 +558,25 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summa
             if (nums.length > 0) {{
                 const sum = nums.reduce((a, b) => a + b, 0);
                 const avg = sum / nums.length;
-                sbar.innerHTML = `<span>📊 选区汇总 ｜ 计数：<b>${{nums.length}}</b> ｜ 总和：<b class="sum-highlight">${{Number(sum.toFixed(2))}}</b> ｜ 平均：<b>${{Number(avg.toFixed(2))}}</b></span>${{rightHtml}}`;
+                const sumStr = Number(sum.toFixed(2));
+                const avgStr = Number(avg.toFixed(2));
+                sbar.innerHTML = `<span>📊 选区汇总 ｜ 计数：<b>${{nums.length}}</b> ｜ 总和：<b class="sum-highlight">${{sumStr}}</b> ｜ 平均：<b>${{avgStr}}</b></span>${{rightHtml}}`;
+                if (floatTip && sels.length > 1) {{
+                    floatTip.innerHTML = `计数: <b>${{nums.length}}</b> ｜ 总和: <b style="color:#4ade80; font-size:13.5px;">${{sumStr}}</b> ｜ 平均: <b>${{avgStr}}</b>`;
+                    floatTip.style.display = 'block';
+                    posFloatTip(lastMouseX, lastMouseY);
+                }} else if (floatTip) {{
+                    floatTip.style.display = 'none';
+                }}
             }} else if (sels.length > 0) {{
                 sbar.innerHTML = `<span>已选中 ${{sels.length}} 个单元格（按 Ctrl+C 复制）</span>${{rightHtml}}`;
+                if (floatTip) floatTip.style.display = 'none';
             }}
         }}
-
-        function selectRange(c1, c2) {{
-            clearSel();
-            const rMin = Math.min(c1.r, c2.r), rMax = Math.max(c1.r, c2.r);
-            const cMin = Math.min(c1.c, c2.c), cMax = Math.max(c1.c, c2.c);
-            selBounds = {{ rMin, rMax, cMin, cMax }};
-            for (let r = rMin; r <= rMax; r++) {{
-                const row = tbl.rows[r];
-                if (!row) continue;
-                for (let c = cMin; c <= cMax; c++) {{
-                    const cell = row.cells[c];
-                    if (!cell) continue;
-                    cell.classList.add('sel');
-                    if (r === rMin) cell.classList.add('sel-t');
-                    if (r === rMax) cell.classList.add('sel-b');
-                    if (c === cMin) cell.classList.add('sel-l');
-                    if (c === cMax) cell.classList.add('sel-r');
-                }}
-            }}
-            updateSum();
-        }}
-
         let dragReady = false;
         const resetAll = () => {{
+            if (floatTip) floatTip.style.display = 'none';
+
             isDown = false; dragReady = false; startCell = null; selBounds = null; clearSel();
             sbar.innerHTML = '<span>💡 鼠标拖选格子自动算<b>总和/平均/计数</b>，按 <b>Ctrl+C</b> 可直接复制到 Excel</span><div><button class="cp-btn" onclick="copyAllTable()">📋 复制整表</button></div>';
         }};
