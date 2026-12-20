@@ -815,25 +815,39 @@ else:
 
     if "ai_win_open" not in st.session_state:
         st.session_state.ai_win_open = False
+    if "ai_win_size" not in st.session_state:
+        st.session_state.ai_win_size = "S"
 
     @st.fragment
     def render_floating_ai_widget():
         memories = get_ai_memories()
-        st.markdown('<div class="ai-win-anchor"></div>', unsafe_allow_html=True)
+        sz_cfg = {"S": (450, 270), "M": (660, 440), "L": (900, 580)}
+        cur_w, cur_chat_h = sz_cfg.get(st.session_state.ai_win_size, (450, 270))
+        st.markdown(f'<div class="ai-win-anchor" data-w="{cur_w}"></div>', unsafe_allow_html=True)
+
         if not st.session_state.ai_win_open:
             if st.button("💬 展开 AI 客服", type="primary", key="open_ai_btn"):
                 st.session_state.ai_win_open = True
                 st.rerun()
         else:
             with st.container(border=True):
-                h1, h2, h3 = st.columns([5.8, 2.2, 2.0])
-                with h1: st.markdown("**🤖 智能助手**")
+                st.markdown("**🤖 智能助手**")
+                b_s, b_m, b_l, h2, h3 = st.columns(5)
+                with b_s:
+                    if st.button("小", key="ai_sz_s", use_container_width=True):
+                        st.session_state.ai_win_size = "S"; st.rerun()
+                with b_m:
+                    if st.button("中", key="ai_sz_m", use_container_width=True):
+                        st.session_state.ai_win_size = "M"; st.rerun()
+                with b_l:
+                    if st.button("大", key="ai_sz_l", use_container_width=True):
+                        st.session_state.ai_win_size = "L"; st.rerun()
                 with h2:
                     if st.button("清空", key="clear_chat_btn", use_container_width=True):
                         st.session_state.messages = [{"role": "assistant", "content": f"对话已清空！已加载 {len(memories)} 条团队经验。"}]
                         st.rerun()
                 with h3:
-                    if st.button("➖ 缩小", key="min_ai_btn", use_container_width=True):
+                    if st.button("收起", key="min_ai_btn", use_container_width=True):
                         st.session_state.ai_win_open = False
                         st.rerun()
 
@@ -854,9 +868,9 @@ else:
                                 st.rerun()
 
                 if "messages" not in st.session_state:
-                    st.session_state.messages = [{"role": "assistant", "content": f"你好！当前北京时间 **{bj_clock_str}**，已加载 **{len(memories)}** 条团队经验。点窗口顶部 **小 / 中 / 大** 可一键切换窗口尺寸！"}]
+                    st.session_state.messages = [{"role": "assistant", "content": f"你好！当前北京时间 **{bj_clock_str}**，已加载 **{len(memories)}** 条团队经验。点上方 **小 / 中 / 大** 可原生切换窗口尺寸！"}]
 
-                chat_box = st.container(height=280)
+                chat_box = st.container(height=cur_chat_h)
                 for msg in st.session_state.messages:
                     chat_box.chat_message(msg["role"]).write(msg["content"])
 
@@ -911,85 +925,81 @@ else:
     <script>
     (function() {
         const doc = window.parent.document;
+        if (!doc.getElementById('ai-compact-css')) {
+            const stTag = doc.createElement('style');
+            stTag.id = 'ai-compact-css';
+            stTag.textContent = `
+                .ai-float-box { background-color: #ffffff !important; height: auto !important; }
+                .ai-float-box p, .ai-float-box li, .ai-float-box div[data-testid="stMarkdownContainer"] {
+                    font-size: 13px !important; line-height: 1.45 !important; margin-bottom: 4px !important;
+                }
+                .ai-float-box h1, .ai-float-box h2, .ai-float-box h3, .ai-float-box h4 {
+                    font-size: 14px !important; margin: 6px 0 4px 0 !important;
+                }
+                .ai-float-box table { font-size: 12px !important; }
+                .ai-float-box [data-testid="stChatMessage"] { padding: 6px 8px !important; gap: 6px !important; }
+                .ai-float-box [data-testid="stChatMessageAvatarUser"],
+                .ai-float-box [data-testid="stChatMessageAvatarAssistant"] { width: 24px !important; height: 24px !important; }
+            `;
+            doc.head.appendChild(stTag);
+        }
+
         setInterval(() => {
             const winMarker = doc.querySelector('.ai-win-anchor');
             if (winMarker) {
                 const targetEl = winMarker.closest('div[data-testid="stElementContainer"]').nextElementSibling;
-                if (targetEl && !targetEl.dataset.floatReady) {
-                    targetEl.dataset.floatReady = "true";
+                const reqW = winMarker.getAttribute('data-w') || '450';
+                if (targetEl) {
                     const isBtnOnly = targetEl.querySelector('button') && !targetEl.querySelector('textarea');
                     if (isBtnOnly) {
-                        Object.assign(targetEl.style, {
-                            position: "fixed", bottom: "110px", right: "24px", zIndex: "99999", width: "auto"
-                        });
+                        if (!targetEl.dataset.floatReady) {
+                            targetEl.dataset.floatReady = "true";
+                            Object.assign(targetEl.style, {
+                                position: "fixed", bottom: "90px", right: "24px", zIndex: "99999", width: "auto"
+                            });
+                        }
                     } else {
-                        const applySize = (w, h) => {
-                            targetEl.style.width = w + "px"; targetEl.style.height = h + "px";
-                            targetEl.style.left = "auto"; targetEl.style.top = "auto";
-                            targetEl.style.right = "24px"; targetEl.style.bottom = "80px";
-                            targetEl.querySelectorAll('div').forEach(d => {
-                                if (d.style && d.style.height && d.style.height.includes('px') && parseInt(d.style.height) >= 200 && d !== targetEl) {
-                                    const innerH = Math.max(180, h - 185);
-                                    d.style.height = innerH + "px"; d.style.maxHeight = innerH + "px";
-                                }
+                        targetEl.classList.add('ai-float-box');
+                        if (targetEl.dataset.curW !== reqW) {
+                            targetEl.dataset.curW = reqW;
+                            targetEl.style.width = reqW + "px";
+                            targetEl.style.left = "auto";
+                            targetEl.style.right = "24px";
+                        }
+                        if (!targetEl.dataset.floatReady) {
+                            targetEl.dataset.floatReady = "true";
+                            Object.assign(targetEl.style, {
+                                position: "fixed", bottom: "24px", right: "24px", zIndex: "99999",
+                                maxWidth: "94vw", maxHeight: "92vh", backgroundColor: "#ffffff",
+                                borderRadius: "12px", boxShadow: "0 10px 35px rgba(0,0,0,0.25)",
+                                border: "1px solid #cbd5e1", overflowY: "auto", overflowX: "hidden",
+                                paddingTop: "28px"
                             });
-                        };
-                        Object.assign(targetEl.style, {
-                            position: "fixed", bottom: "80px", right: "24px", zIndex: "99999",
-                            maxWidth: "94vw", maxHeight: "88vh", backgroundColor: "#ffffff",
-                            borderRadius: "12px", boxShadow: "0 10px 35px rgba(0,0,0,0.25)",
-                            border: "1px solid #cbd5e1", overflow: "hidden", paddingTop: "32px",
-                            transition: "width 0.15s ease, height 0.15s ease"
-                        });
-                        applySize(420, 480);
-                        const topBar = doc.createElement('div');
-                        Object.assign(topBar.style, {
-                            position: 'absolute', top: '0', left: '0', right: '0', height: '30px',
-                            backgroundColor: '#f1f5f9', borderBottom: '1px solid #e2e8f0',
-                            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                        const topBar = doc.createElement('div');
-                        Object.assign(topBar.style, {
-                            position: 'absolute', top: '0', left: '0', right: '0', height: '30px',
-                            backgroundColor: '#f1f5f9', borderBottom: '1px solid #e2e8f0',
-                            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                            padding: '0 10px', cursor: 'move', userSelect: 'none', zIndex: '20',
-                            fontSize: '12px', color: '#475569'
-                        });
-                        const titleSpan = doc.createElement('span');
-                        titleSpan.textContent = '✥ 按住此处拖动';
-                        const btnBox = doc.createElement('div');
-                        Object.assign(btnBox.style, { display: 'flex', gap: '4px' });
-                        [['小', 400, 460], ['中', 620, 620], ['大', 880, 760]].forEach(([lbl, w, h]) => {
-                            const b = doc.createElement('button');
-                            b.textContent = lbl;
-                            Object.assign(b.style, {
-                                border: '1px solid #cbd5e1', background: '#fff', borderRadius: '4px',
-                                padding: '1px 7px', cursor: 'pointer', fontSize: '11px'
+                            const topBar = doc.createElement('div');
+                            Object.assign(topBar.style, {
+                                position: 'absolute', top: '0', left: '0', right: '0', height: '26px',
+                                backgroundColor: '#f1f5f9', borderBottom: '1px solid #e2e8f0',
+                                display: 'flex', alignItems: 'center', padding: '0 10px',
+                                cursor: 'move', userSelect: 'none', zIndex: '20', fontSize: '12px', color: '#475569'
                             });
-                            b.onclick = (e) => { e.stopPropagation(); applySize(w, h); };
-                            btnBox.appendChild(b);
-                        });
-                        topBar.appendChild(titleSpan);
-                        topBar.appendChild(btnBox);
-                        targetEl.appendChild(topBar);
+                            topBar.textContent = '✥ 按住此处拖动窗口';
+                            targetEl.appendChild(topBar);
 
-                        let dragging = false, sx = 0, sy = 0, ol = 0, ot = 0;
-                        topBar.addEventListener("mousedown", (e) => {
-                            if (e.target.tagName === "BUTTON") return;
-                            dragging = true; targetEl.style.transition = "none";
-                            const r = targetEl.getBoundingClientRect();
-                            targetEl.style.left = r.left + "px"; targetEl.style.top = r.top + "px";
-                            targetEl.style.right = "auto"; targetEl.style.bottom = "auto";
-                            sx = e.clientX; sy = e.clientY; ol = r.left; ot = r.top; e.preventDefault();
-                        });
-                        doc.addEventListener("mousemove", (e) => {
-                            if (!dragging) return;
-                            targetEl.style.left = Math.min(Math.max(0, ol + e.clientX - sx), window.parent.innerWidth - 100) + "px";
-                            targetEl.style.top = Math.min(Math.max(0, ot + e.clientY - sy), window.parent.innerHeight - 60) + "px";
-                        });
-                        doc.addEventListener("mouseup", () => {
-                            if (dragging) { dragging = false; targetEl.style.transition = "width 0.15s ease, height 0.15s ease"; }
-                        });
+                            let dragging = false, sx = 0, sy = 0, ol = 0, ot = 0;
+                            topBar.addEventListener("mousedown", (e) => {
+                                dragging = true;
+                                const r = targetEl.getBoundingClientRect();
+                                targetEl.style.left = r.left + "px"; targetEl.style.top = r.top + "px";
+                                targetEl.style.right = "auto"; targetEl.style.bottom = "auto";
+                                sx = e.clientX; sy = e.clientY; ol = r.left; ot = r.top; e.preventDefault();
+                            });
+                            doc.addEventListener("mousemove", (e) => {
+                                if (!dragging) return;
+                                targetEl.style.left = Math.min(Math.max(0, ol + e.clientX - sx), window.parent.innerWidth - 100) + "px";
+                                targetEl.style.top = Math.min(Math.max(0, ot + e.clientY - sy), window.parent.innerHeight - 60) + "px";
+                            });
+                            doc.addEventListener("mouseup", () => { dragging = false; });
+                        }
                     }
                 }
             }
@@ -997,3 +1007,4 @@ else:
     })();
     </script>
     """, height=0, width=0)
+
