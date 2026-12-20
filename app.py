@@ -130,7 +130,7 @@ def load_all_data(sync_ver):
 
     all_data = []
     start_idx = 0
-    cols = "record_date,channel,operator_name,method,downloads,first_pay,big_first_pay,second_pay,third_pay,big_third_pay,fourth_pay,fifth_pay,sixth_pay,customer_loss,resource_cost,huiguorou"
+    cols = "record_date,return_date,channel,operator_name,method,downloads,first_pay,big_first_pay,second_pay,third_pay,big_third_pay,fourth_pay,fifth_pay,sixth_pay,customer_loss,resource_cost,huiguorou"
     while True:
         res = supabase.table("channel_stats").select(cols).range(start_idx, start_idx + 999).execute()
         all_data.extend(res.data)
@@ -791,7 +791,8 @@ else:
         else:
             st.markdown(f"#### 📊 {quick_range} · 渠道-打手-姿势周期总汇总")
             period_agg = group_and_calc(sub_raw, ['channel', 'operator_name', 'method']).sort_values(by='客损', ascending=False)
-            today_pairs = set(zip(df[df['当天日期'] == bj_today_str]['channel'], df[df['当天日期'] == bj_today_str]['operator_name'], df[df['当天日期'] == bj_today_str]['method']))
+            new_today_df = df[(df['当天日期'] == bj_today_str) & (df['return_date'].fillna('').astype(str).str.strip().isin(['', 'None', 'nan', bj_today_str]))]
+            today_pairs = set(zip(new_today_df['channel'], new_today_df['operator_name'], new_today_df['method']))
             today_col = [("✅ 今日已排" if (r['channel'], r['operator_name'], r['method']) in today_pairs else "-") for _, r in period_agg.iterrows()]
             period_agg.insert(len(period_agg.columns) - 1, "今日排粉", today_col)
             render_native_fast_table(period_agg, max_rows=2000, tbl_id="tab1_period_sum", show_summary=True)
