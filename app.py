@@ -428,7 +428,7 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summa
     <style>
         body {{ margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }}
         .wrap {{ border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; background: #fff; }}
-        .tbl-scroll {{ max-height: {exact_height - 34}px; overflow: auto; }}
+        .tbl-scroll {{ max-height: {exact_height - 64}px; overflow: auto; }}
         table {{ width: auto; min-width: 100%; border-collapse: collapse; font-size: 12.5px; text-align: center; }}
         th {{ position: sticky; top: 0; background: #f8fafc; color: #334155; font-weight: 600; padding: 6px 6px; border-bottom: 1px solid #cbd5e1; border-right: 1px solid #eef2f6; cursor: pointer; white-space: nowrap; z-index: 2; text-align: center; }}
         th:hover {{ filter: brightness(0.95); }}
@@ -462,14 +462,13 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summa
             </table>
         </div>
         <div id="floatTip" style="display:none; position:fixed; z-index:999999; background:rgba(15,23,42,0.92); color:#fff; padding:5px 10px; border-radius:6px; font-size:12px; pointer-events:none; box-shadow:0 4px 12px rgba(0,0,0,0.25); white-space:nowrap;"></div>
-
         <div class="status-bar" id="sbar">
             <span>💡 鼠标拖选格子自动算<b>总和/平均/计数</b>，按 <b>Ctrl+C</b> 可直接复制到 Excel</span>
             <div>
-                <button class="cp-btn" id="fsBtn" style="background:#0f172a; margin-right:4px;" onclick="toggleFullScreen()">⛶ 全屏查看</button>
                 <button class="cp-btn" onclick="copyAllTable()">📋 复制整表</button>
                 <span style="margin-left:8px;">共 {len(display_df)} 行</span>
             </div>
+
         </div>
     </div>
     <script>
