@@ -130,7 +130,7 @@ def load_all_data(sync_ver):
 
     all_data = []
     start_idx = 0
-    cols = "record_date,channel,operator_name,method,downloads,first_pay,big_first_pay,second_pay,third_pay,big_third_pay,fourth_pay,fifth_pay,sixth_pay,customer_loss,resource_cost"
+    cols = "record_date,channel,operator_name,method,downloads,first_pay,big_first_pay,second_pay,third_pay,big_third_pay,fourth_pay,fifth_pay,sixth_pay,customer_loss,resource_cost,huiguorou"
     while True:
         res = supabase.table("channel_stats").select(cols).range(start_idx, start_idx + 999).execute()
         all_data.extend(res.data)
@@ -306,15 +306,16 @@ with st.sidebar:
 def add_cpa_ratios(agg):
     agg = agg.copy()
     agg['粉单价'] = (agg['资源费'] / agg['下载'].replace(0, pd.NA)).fillna(0).round(0).astype(int)
-    agg['首充率(%)'] = (agg['首充'] / agg['下载'].replace(0, pd.NA) * 100).fillna(0).round(2)
+    agg['首充率(%)'] = (agg['首充'] / agg['下载'].replace(0, pd.NA) * 100).fillna(0).round(1)
     agg['大首充占比(%)'] = (agg['大首充'] / agg['首充'].replace(0, pd.NA) * 100).fillna(0).round(0).astype(int)
     agg['大三充占比(%)'] = (agg['大三充'] / agg['三充'].replace(0, pd.NA) * 100).fillna(0).round(0).astype(int)
+    agg['回锅肉占比(%)'] = (agg['回锅肉'] / agg['三充'].replace(0, pd.NA) * 100).fillna(0).round(0).astype(int)
     agg['客损'] = agg['客损'].round(0).astype(int)
     agg['三单客损'] = (agg['客损'] / agg['三充'].replace(0, pd.NA)).fillna(0).round(0).astype(int)
     agg['资源费'] = agg['资源费'].round(0).astype(int)
     agg['预计三单成本'] = (agg['资源费'] / agg['三充'].replace(0, pd.NA)).fillna(0).round(0).astype(int)
     agg['预估资源倍数'] = (agg['客损'] / agg['资源费'].replace(0, pd.NA)).fillna(0).round(1)
-    return agg
+    return agg.drop(columns=['回锅肉'], errors='ignore')
 
 def group_and_calc(sub_df, g_cols):
     agg = sub_df.groupby(g_cols, as_index=False).agg(
@@ -322,9 +323,11 @@ def group_and_calc(sub_df, g_cols):
         大首充=('big_first_pay', 'sum'), 一单=('second_pay', 'sum'), 三充=('third_pay', 'sum'),
         大三充=('big_third_pay', 'sum'), 四充=('fourth_pay', 'sum'),
         五充=('fifth_pay', 'sum'), 六充=('sixth_pay', 'sum'),
-        客损=('customer_loss', 'sum'), 资源费=('resource_cost', 'sum')
+        客损=('customer_loss', 'sum'), 资源费=('resource_cost', 'sum'),
+        回锅肉=('huiguorou', 'sum')
     )
     return add_cpa_ratios(agg)
+
 
 @st.cache_data(ttl=900)
 def prepare_clean_df(_df, bj_today_str):
@@ -332,17 +335,21 @@ def prepare_clean_df(_df, bj_today_str):
     _df['record_date'] = pd.to_datetime(_df['record_date'])
     bj_today_dt = pd.to_datetime(bj_today_str)
     _df = _df[_df['record_date'] <= bj_today_dt].copy()
-    for col in ['downloads', 'big_first_pay', 'big_third_pay', 'resource_cost']:
+    for col in ['downloads', 'big_first_pay', 'big_third_pay', 'resource_cost', 'huiguorou']:
         if col not in _df.columns:
             _df[col] = 0
+    _df['huiguorou'] = _df['huiguorou'].fillna(0)
+
     _df['当天日期'] = _df['record_date'].dt.strftime('%Y-%m-%d')
     daily_all = group_and_calc(_df, ['当天日期', 'channel', 'operator_name', 'method']).sort_values(by=['当天日期', '客损'], ascending=[False, False])
     return _df, bj_today_dt, daily_all
 def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summary=True):
     rename_map = {
         "channel": "渠道", "operator_name": "打手", "method": "姿势",
-        "首充率(%)": "首充率", "大首充占比(%)": "大首充占比", "大三充占比(%)": "大三充占比"
+        "首充率(%)": "首充率", "大首充占比(%)": "大首充占比",
+        "大三充占比(%)": "大三充占比", "回锅肉占比(%)": "回锅肉占比"
     }
+
     display_df = target_df.rename(columns=rename_map).head(max_rows).reset_index(drop=True)
 
     if show_summary and not target_df.empty and "下载" in target_df.columns:
@@ -394,7 +401,7 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summa
                 elif 0 < val < 2:
                     style += "background-color:#f8d7da; color:#721c24; font-weight:bold;"
             
-            is_pct = any(k in c for k in ["下载率", "首充率", "大首充占比", "大三充占比", "大三单占比"])
+            is_pct = any(k in c for k in ["下载率", "首充率", "大首充占比", "大三充占比", "大三单占比", "回锅肉占比"])
             if isinstance(val, (int, float)):
                 if "首充率" in c:
                     disp_v = f"{val:.1f}%"
