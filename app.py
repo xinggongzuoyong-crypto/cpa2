@@ -921,6 +921,7 @@ else:
                                 mem_text = "\n".join([f"{idx+1}. {m['rule_text']}" for idx, m in enumerate(memories)]) if memories else "暂无额外经验"
                                 sys_instruction = f"你是拥有全库数据权限的专业渠道投放数据分析师。今天北京时间日期是 {bj_today_str}。重要规则：当用户问'今天/今日/某日'或某打手/渠道当天表现时，必须严格只看【今日实时每日明细】或【针对提问精准提取的每日明细】中对应日期的数据，绝不能拿全库历史累计充当单日数据！公式：粉单价=资源费/下载(取整)，预估资源倍数=客损/资源费(1位小数)，三单客损=客损/三充(取整)，大首充/大三充指24岁及以上。\n【全团队共同灌输的核心业务经验】：\n{mem_text}"
                                 ctx = f"当前北京时间：{bj_clock_str}（今日日期：{bj_today_str}）\n【今日({bj_today_str})实时每日明细表】：\n{today_df[['当天日期','channel','operator_name','method','下载','粉单价','首充','大首充','三充','大三充','客损','资源费','预估资源倍数']].to_csv(index=False)}\n【全库每日大盘汇总】：\n{daily_tot.to_csv(index=False)}\n【全库渠道累计汇总】：\n{all_ch_tot.to_csv(index=False)}{drill_text}"
+                                res = client.chat.completions.create(model=m_name, messages=[{"role": "system", "content": sys_instruction}, {"role": "user", "content": f"{ctx}\n\n问题：{prompt}"}])
 
                                 reply = res.choices[0].message.content
                                 st.write(reply)
