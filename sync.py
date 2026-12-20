@@ -105,6 +105,9 @@ def run_sync(sheet_url: str):
         except: continue
         if rec_date < cutoff_str:
             continue
+        raw_ret = c_str(row, 1)
+        try: ret_date = pd.to_datetime(raw_ret).strftime('%Y-%m-%d') if raw_ret else ""
+        except: ret_date = ""
         code_id = c_str(row, 2)
         card_k = c_str(row, 8)
         ch, op = normalize_ch_op(c_str(row, 9, "未知渠道"), c_str(row, 10, "未知打手"))
@@ -125,7 +128,7 @@ def run_sync(sheet_url: str):
         k = (rec_date, card_k, ch, op, mtd)
         op_id = f"{file_id}_{rec_date}_{code_id}_{card_k}_{row_idx}"
         records.append({
-            "op_id": op_id, "record_date": rec_date, "return_date": rec_date,
+            "op_id": op_id, "record_date": rec_date, "return_date": ret_date,
             "card_key": card_k, "channel": ch, "operator_name": op, "method": mtd,
             "downloads": dl, "first_pay": p1, "big_first_pay": big_first_map.get(k, 0),
             "second_pay": s1, "third_pay": p3, "big_third_pay": big_third_map.get(k, 0),
