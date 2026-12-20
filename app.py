@@ -895,25 +895,33 @@ else:
                                 m_name = "deepseek/deepseek-chat" if "OpenRouter" in ai_provider else ("openai/gpt-oss-120b" if "Groq" in ai_provider else "deepseek-chat")
                                 client = OpenAI(api_key=ai_api_key, base_url=b_url)
 
+                                import re
                                 daily_tot = daily_summary.groupby('当天日期', as_index=False).agg(下载=('下载','sum'), 首充=('首充','sum'), 大首充=('大首充','sum'), 一单=('一单','sum'), 三充=('三充','sum'), 大三充=('大三充','sum'), 客损=('客损','sum'), 资源费=('资源费','sum')).sort_values('当天日期', ascending=False)
                                 daily_tot['粉单价'] = (daily_tot['资源费'] / daily_tot['下载'].replace(0, pd.NA)).fillna(0).round(0).astype(int)
                                 daily_tot['三单客损'] = (daily_tot['客损'] / daily_tot['三充'].replace(0, pd.NA)).fillna(0).round(0).astype(int)
                                 daily_tot['倍数'] = (daily_tot['客损'] / daily_tot['资源费'].replace(0, pd.NA)).fillna(0).round(1)
 
+                                today_df = daily_summary[daily_summary['当天日期'] == bj_today_str]
+                                day_nums = re.findall(r'(\d{1,2})[号日]', prompt)
+                                matched_rows = [daily_summary[daily_summary['当天日期'].str.endswith(f"-{d.zfill(2)}")] for d in day_nums]
+                                for kw in re.findall(r'[a-zA-Z0-9\u4e00-\u9fa5]{2,}', prompt):
+                                    if kw not in ["今天", "昨日", "昨天", "下载", "多少", "客损", "首充", "三充", "数据", "汇总", "统计", "打手", "渠道", "姿势"]:
+                                        matched_rows.append(daily_summary[daily_summary['channel'].str.contains(kw, case=False, na=False) | daily_summary['operator_name'].str.contains(kw, case=False, na=False)].head(150))
+
+                                drill_text = ""
+                                if matched_rows:
+                                    drill_df = pd.concat(matched_rows).drop_duplicates().head(250)
+                                    if not drill_df.empty:
+                                        drill_text = f"\n【针对提问精准提取的每日明细（含日期）】：\n{drill_df[['当天日期','channel','operator_name','method','下载','粉单价','首充','大首充','大首充占比(%)','三充','大三充','大三充占比(%)','客损','资源费','三单客损','预估资源倍数']].to_csv(index=False)}"
+
                                 all_ch_tot = daily_summary.groupby('channel', as_index=False).agg(下载=('下载','sum'), 首充=('首充','sum'), 大首充=('大首充','sum'), 三充=('三充','sum'), 大三充=('大三充','sum'), 客损=('客损','sum'), 资源费=('资源费','sum')).sort_values('客损', ascending=False)
                                 all_ch_tot['粉单价'] = (all_ch_tot['资源费'] / all_ch_tot['下载'].replace(0, pd.NA)).fillna(0).round(0).astype(int)
                                 all_ch_tot['倍数'] = (all_ch_tot['客损'] / all_ch_tot['资源费'].replace(0, pd.NA)).fillna(0).round(1)
 
-                                all_op_tot = daily_summary.groupby(['channel', 'operator_name', 'method'], as_index=False).agg(下载=('下载','sum'), 首充=('首充','sum'), 大首充=('大首充','sum'), 三充=('三充','sum'), 大三充=('大三充','sum'), 客损=('客损','sum'), 资源费=('资源费','sum')).sort_values('客损', ascending=False)
-                                all_op_tot['粉单价'] = (all_op_tot['资源费'] / all_op_tot['下载'].replace(0, pd.NA)).fillna(0).round(0).astype(int)
-                                all_op_tot['三单客损'] = (all_op_tot['客损'] / all_op_tot['三充'].replace(0, pd.NA)).fillna(0).round(0).astype(int)
-                                all_op_tot['倍数'] = (all_op_tot['客损'] / all_op_tot['资源费'].replace(0, pd.NA)).fillna(0).round(1)
-
                                 mem_text = "\n".join([f"{idx+1}. {m['rule_text']}" for idx, m in enumerate(memories)]) if memories else "暂无额外经验"
-                                sys_instruction = f"你是拥有全库数据权限的专业渠道投放数据分析师。公式：粉单价(下载单价)=资源费/下载(取整)，预估资源倍数=客损/资源费(1位小数)，三单客损=客损/三充(取整)，大首充/大三充指年龄大于23岁(24岁及以上)。\n【全团队共同灌输的核心业务经验】：\n{mem_text}"
-                                ctx = f"当前北京时间：{bj_clock_str}\n【全库每日大盘汇总】：\n{daily_tot.to_csv(index=False)}\n【全库渠道汇总】：\n{all_ch_tot.to_csv(index=False)}\n【全库打手姿势前150】：\n{all_op_tot.head(150).to_csv(index=False)}"
+                                sys_instruction = f"你是拥有全库数据权限的专业渠道投放数据分析师。今天北京时间日期是 {bj_today_str}。重要规则：当用户问'今天/今日/某日'或某打手/渠道当天表现时，必须严格只看【今日实时每日明细】或【针对提问精准提取的每日明细】中对应日期的数据，绝不能拿全库历史累计充当单日数据！公式：粉单价=资源费/下载(取整)，预估资源倍数=客损/资源费(1位小数)，三单客损=客损/三充(取整)，大首充/大三充指24岁及以上。\n【全团队共同灌输的核心业务经验】：\n{mem_text}"
+                                ctx = f"当前北京时间：{bj_clock_str}（今日日期：{bj_today_str}）\n【今日({bj_today_str})实时每日明细表】：\n{today_df[['当天日期','channel','operator_name','method','下载','粉单价','首充','大首充','三充','大三充','客损','资源费','预估资源倍数']].to_csv(index=False)}\n【全库每日大盘汇总】：\n{daily_tot.to_csv(index=False)}\n【全库渠道累计汇总】：\n{all_ch_tot.to_csv(index=False)}{drill_text}"
 
-                                res = client.chat.completions.create(model=m_name, messages=[{"role": "system", "content": sys_instruction}, {"role": "user", "content": f"{ctx}\n\n问题：{prompt}"}])
                                 reply = res.choices[0].message.content
                                 st.write(reply)
                                 st.session_state.messages.append({"role": "assistant", "content": reply})
