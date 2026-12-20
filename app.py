@@ -910,8 +910,9 @@ else:
 
                                 drill_text = ""
                                 if matched_rows:
-                                    drill_df = pd.concat(matched_rows).drop_duplicates().head(250)
+                                    drill_df = pd.concat(matched_rows).drop_duplicates().sort_values('当天日期', ascending=False).head(500)
                                     if not drill_df.empty:
+
                                         drill_text = f"\n【针对提问精准提取的每日明细（含日期）】：\n{drill_df[['当天日期','channel','operator_name','method','下载','粉单价','首充','大首充','大首充占比(%)','三充','大三充','大三充占比(%)','客损','资源费','三单客损','预估资源倍数']].to_csv(index=False)}"
 
                                 all_ch_tot = daily_summary.groupby('channel', as_index=False).agg(下载=('下载','sum'), 首充=('首充','sum'), 大首充=('大首充','sum'), 三充=('三充','sum'), 大三充=('大三充','sum'), 客损=('客损','sum'), 资源费=('资源费','sum')).sort_values('客损', ascending=False)
