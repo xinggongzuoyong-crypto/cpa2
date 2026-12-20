@@ -19,7 +19,6 @@ def run_sync(sheet_url: str):
     export_url = "https://" + domain_prefix + "/spreadsheets/d/" + file_id + "/export?format=xlsx"
     try:
         resp = requests.get(export_url, timeout=180)
-
         if resp.status_code != 200 or b"<html" in resp.content[:200].lower():
             return 0, "谷歌表格下载失败！请确认已开启【知道链接的任何人可查看】。"
     except Exception as e:
@@ -73,6 +72,7 @@ def run_sync(sheet_url: str):
 
     big_first_map = {}
     big_third_map = {}
+    hgr_map = {}
     if not df_detail.empty:
         for row in df_detail.values.tolist()[1:]:
             if len(row) < 19: continue
@@ -84,10 +84,13 @@ def run_sync(sheet_url: str):
             age = c_int(row, 13)
             p1 = c_int(row, 15)
             p3 = c_int(row, 18)
+            hgr_v = c_int(row, 26)
+            k = (d_date, d_card, d_ch, d_op, d_m)
             if age > 23:
-                k = (d_date, d_card, d_ch, d_op, d_m)
                 big_first_map[k] = big_first_map.get(k, 0) + p1
                 big_third_map[k] = big_third_map.get(k, 0) + p3
+            if hgr_v > 0:
+                hgr_map[k] = hgr_map.get(k, 0) + hgr_v
 
     bj_now = datetime.utcnow() + timedelta(hours=8)
     cutoff_str = (bj_now - timedelta(days=30)).strftime('%Y-%m-%d')
@@ -116,7 +119,6 @@ def run_sync(sheet_url: str):
         p6 = c_int(row, 19)
         loss = c_flt(row, 20)
         rcost = c_flt(row, 22)
-        hgr = c_int(row, 26)
 
         if dl == 0 and p1 == 0 and p3 == 0 and loss == 0 and rcost == 0 and ch == "未知渠道":
             continue
@@ -128,17 +130,14 @@ def run_sync(sheet_url: str):
             "downloads": dl, "first_pay": p1, "big_first_pay": big_first_map.get(k, 0),
             "second_pay": s1, "third_pay": p3, "big_third_pay": big_third_map.get(k, 0),
             "fourth_pay": p4, "fifth_pay": p5, "sixth_pay": p6,
-            "customer_loss": loss, "resource_cost": rcost, "huiguorou": hgr
+            "customer_loss": loss, "resource_cost": rcost, "huiguorou": hgr_map.get(k, 0)
         })
-
 
     if not records:
         return 0, f"在【{main_sheet}】中未解析到最近30天内的有效数据"
 
     supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
-    # 1. 只更新当前表格 ID 的记录，保留跨月历史记录
     supabase.table("channel_stats").delete().like("op_id", f"{file_id}_%").execute()
-    # 2. 自动清理数据库中超出 30 天的过期历史记录
     supabase.table("channel_stats").delete().lt("record_date", cutoff_str).execute()
 
     for i in range(0, len(records), 500):
