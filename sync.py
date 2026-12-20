@@ -106,12 +106,15 @@ def run_sync(sheet_url: str):
         if rec_date < cutoff_str:
             continue
         raw_ret = c_str(row, 1)
-        try: ret_date = pd.to_datetime(raw_ret).strftime('%Y-%m-%d') if raw_ret else None
-        except: ret_date = None
-
         code_id = c_str(row, 2)
         card_k = c_str(row, 8)
-        ch, op = normalize_ch_op(c_str(row, 9, "未知渠道"), c_str(row, 10, "未知打手"))
+        raw_ch = c_str(row, 9, "未知渠道")
+        raw_op = c_str(row, 10, "未知打手")
+        is_dingli = ("鼎力" in raw_ch) or ("鼎力" in raw_op) or ("dl" in code_id.lower())
+        ret_date = rec_date if (not raw_ret and not is_dingli) else "2000-01-01"
+        ch, op = normalize_ch_op(raw_ch, raw_op)
+
+
         mtd = c_str(row, 11, "未知姿势")
         dl = c_int(row, 12)
         p1 = c_int(row, 13)
