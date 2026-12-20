@@ -116,6 +116,8 @@ def run_sync(sheet_url: str):
         p6 = c_int(row, 19)
         loss = c_flt(row, 20)
         rcost = c_flt(row, 22)
+        hgr = c_int(row, 26)
+
         if dl == 0 and p1 == 0 and p3 == 0 and loss == 0 and rcost == 0 and ch == "未知渠道":
             continue
         k = (rec_date, card_k, ch, op, mtd)
@@ -126,8 +128,9 @@ def run_sync(sheet_url: str):
             "downloads": dl, "first_pay": p1, "big_first_pay": big_first_map.get(k, 0),
             "second_pay": s1, "third_pay": p3, "big_third_pay": big_third_map.get(k, 0),
             "fourth_pay": p4, "fifth_pay": p5, "sixth_pay": p6,
-            "customer_loss": loss, "resource_cost": rcost
+            "customer_loss": loss, "resource_cost": rcost, "huiguorou": hgr
         })
+
 
     if not records:
         return 0, f"在【{main_sheet}】中未解析到最近30天内的有效数据"
