@@ -446,7 +446,13 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summa
     </head>
     <body>
     <div class="wrap" tabindex="0" id="wrapBox">
+        <div style="height:30px; background:#f8fafc; border-bottom:1px solid #cbd5e1; padding:0 10px; display:flex; align-items:center; justify-content:space-between; font-size:12px; color:#64748b;">
+            <span>📌 支持点击表头排序 · 拖拽框选自动计算</span>
+            <button class="cp-btn" id="fsBtn" style="background:#0f172a; padding:2px 10px;" onclick="toggleFullScreen()">⛶ 全屏查看</button>
+        </div>
         <div class="tbl-scroll">
+
+
             <table id="grid">
                 <thead><tr>{ths}</tr></thead>
                 <tbody>{''.join(rows_html)}</tbody>
