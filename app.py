@@ -431,7 +431,8 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summa
         th {{ position: sticky; top: 0; background: #f8fafc; color: #334155; font-weight: 600; padding: 6px 6px; border-bottom: 1px solid #cbd5e1; border-right: 1px solid #eef2f6; cursor: pointer; white-space: nowrap; z-index: 2; text-align: center; }}
         th:hover {{ filter: brightness(0.95); }}
         td {{ padding: 5px 6px; border-bottom: 1px solid #f1f5f9; border-right: 1px solid #f8fafc; color: #1e293b; white-space: nowrap; cursor: cell; text-align: center; }}
-        tr:hover td {{ background-color: #f8fafc; }}
+        tr:hover td {{ background-color: #dbeafe !important; }}
+        tr:hover td:first-child {{ background-color: #bfdbfe !important; }}
         td.sel {{ box-shadow: inset 0 0 0 999px rgba(37, 99, 235, 0.12) !important; }}
         td.sel-t {{ border-top: 2px solid #2563eb !important; }}
         td.sel-b {{ border-bottom: 2px solid #2563eb !important; }}
