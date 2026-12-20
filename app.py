@@ -563,7 +563,16 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summa
             if (!td) return;
             selectRange(startCell, getCoords(td));
         }});
-        document.addEventListener('mouseup', () => {{ isDown = false; }});
+        const stopDrag = () => {{ isDown = false; }};
+        document.addEventListener('mouseup', stopDrag);
+        window.addEventListener('mouseup', stopDrag);
+        window.addEventListener('blur', stopDrag);
+        document.addEventListener('mouseleave', stopDrag);
+        document.addEventListener('mousedown', (e) => {{
+            if (!e.target.closest('#grid') && !e.target.closest('#sbar')) {{
+                isDown = false; startCell = null; selBounds = null; clearSel();
+            }}
+        }});
 
         document.addEventListener('keydown', (e) => {{
             if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {{
