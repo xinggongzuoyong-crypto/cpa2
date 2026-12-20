@@ -347,8 +347,10 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summa
     rename_map = {
         "channel": "渠道", "operator_name": "打手", "method": "姿势",
         "首充率(%)": "首充率", "大首充占比(%)": "大首充占比",
-        "大三充占比(%)": "大三充占比", "回锅肉占比(%)": "回锅肉占比"
+        "大三充占比(%)": "大三充占比", "回锅肉占比(%)": "回锅肉占比",
+        "预估资源倍数": "倍数"
     }
+
 
     display_df = target_df.rename(columns=rename_map).head(max_rows).reset_index(drop=True)
 
@@ -711,7 +713,11 @@ else:
         else:
             st.markdown(f"#### 📊 {quick_range} · 渠道-打手-姿势周期总汇总")
             period_agg = group_and_calc(sub_raw, ['channel', 'operator_name', 'method']).sort_values(by='客损', ascending=False)
+            today_pairs = set(zip(df[df['当天日期'] == bj_today_str]['channel'], df[df['当天日期'] == bj_today_str]['operator_name'], df[df['当天日期'] == bj_today_str]['method']))
+            today_col = [("✅ 今日已排" if (r['channel'], r['operator_name'], r['method']) in today_pairs else "-") for _, r in period_agg.iterrows()]
+            period_agg.insert(len(period_agg.columns) - 1, "今日排粉", today_col)
             render_native_fast_table(period_agg, max_rows=2000, tbl_id="tab1_period_sum", show_summary=True)
+
             st.divider()
             st.markdown(f"#### 📅 {quick_range} · 每日带日期明细")
             daily_agg = group_and_calc(sub_raw, ['当天日期', 'channel', 'operator_name', 'method']).sort_values(by=['当天日期', '客损'], ascending=[False, False])
