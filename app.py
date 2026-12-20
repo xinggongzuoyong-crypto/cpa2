@@ -401,7 +401,7 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summa
                 elif 0 < val < 2:
                     style += "background-color:#f8d7da; color:#721c24; font-weight:bold;"
             
-            is_pct = any(k in c for k in ["下载率", "首充率", "大首充占比", "大三充占比", "大三单占比", "回锅肉占比"])
+            is_pct = any(k in c for k in ["下载率", "首充率", "大首充", "大三充", "大三单", "回锅肉占比"])
             if isinstance(val, (int, float)):
                 if "首充率" in c:
                     disp_v = f"{val:.1f}%"
@@ -455,6 +455,7 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summa
         <div class="status-bar" id="sbar">
             <span>💡 鼠标拖选格子自动算<b>总和/平均/计数</b>，按 <b>Ctrl+C</b> 可直接复制到 Excel</span>
             <div>
+                <button class="cp-btn" id="fsBtn" style="background:#0f172a; margin-right:4px;" onclick="toggleFullScreen()">⛶ 全屏查看</button>
                 <button class="cp-btn" onclick="copyAllTable()">📋 复制整表</button>
                 <span style="margin-left:8px;">共 {len(display_df)} 行</span>
             </div>
@@ -614,6 +615,34 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summa
             }});
             rows.forEach(r => tbody.appendChild(r));
         }}
+
+
+
+        let isFull = false;
+        function toggleFullScreen() {{
+            const iframe = window.frameElement;
+            const btn = document.getElementById('fsBtn');
+            const scrollBox = document.querySelector('.tbl-scroll');
+            if (!iframe) return;
+            isFull = !isFull;
+            if (isFull) {{
+                iframe.dataset.origStyle = iframe.getAttribute('style') || '';
+                Object.assign(iframe.style, {{
+                    position: 'fixed', top: '0', left: '0', width: '100vw', height: '100vh',
+                    zIndex: '999999', backgroundColor: '#ffffff', border: 'none', margin: '0'
+                }});
+                if (scrollBox) scrollBox.style.maxHeight = 'calc(100vh - 36px)';
+                if (btn) {{ btn.textContent = '✕ 退出全屏 (Esc)'; btn.style.background = '#dc2626'; }}
+            }} else {{
+                iframe.setAttribute('style', iframe.dataset.origStyle || '');
+                if (scrollBox) scrollBox.style.maxHeight = '{exact_height - 34}px';
+                if (btn) {{ btn.textContent = '⛶ 全屏查看'; btn.style.background = '#0f172a'; }}
+            }}
+        }}
+        document.addEventListener('keydown', (e) => {{
+            if (e.key === 'Escape' && isFull) toggleFullScreen();
+        }});
+
     </script>
     </body>
     </html>
