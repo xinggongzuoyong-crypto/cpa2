@@ -114,7 +114,7 @@ def run_sync(sheet_url: str):
         raw_ret = c_str(row, 1)
         code_id = c_str(row, 2)
         card_k = c_str(row, 8)
-        ret_date = rec_date if ("当日" in raw_ret) else "2000-01-01"
+        ret_date = rec_date if any(k in raw_ret for k in ["当日", "当天", "新增", "新加"]) else "2000-01-01"
         ch, op = normalize_ch_op(c_str(row, 9, "未知渠道"), c_str(row, 10, "未知打手"))
         mtd = c_str(row, 11, "未知姿势")
         dl = c_int(row, 12)
