@@ -237,10 +237,13 @@ with st.sidebar:
                             now_str = get_bj_now().strftime('%Y-%m-%d %H:%M:%S')
                             supabase.table("app_config").upsert({"id": 1, "last_updated": now_str}).execute()
                             st.cache_data.clear()
-                            st.success(f"成功({cnt}条)")
+                            st.session_state["last_sync_diag"] = f"成功({cnt}条) | {msg}"
                             st.rerun()
                         else:
                             st.error(msg)
+        if st.session_state.get("last_sync_diag"):
+            st.success(st.session_state["last_sync_diag"])
+
 
     with st.expander("📥 本地表格补充导入", expanded=False):
         upload_mode = st.radio("录入方式：", ["📁 上传文件", "📋 粘贴文本"], horizontal=True, label_visibility="collapsed")
