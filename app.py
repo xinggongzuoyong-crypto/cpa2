@@ -800,8 +800,8 @@ else:
             ret_col = sub_raw['return_date'].fillna('').astype(str).str.strip() if 'return_date' in sub_raw.columns else pd.Series('', index=sub_raw.index)
             is_ret_mask = (ret_col != '') & (ret_col != '2000-01-01') & (ret_col != sub_raw['当天日期'].astype(str).str.strip())
 
-            today_new_raw = sub_raw[~is_ret_mask]
-            show_d = group_and_calc(today_new_raw, ['当天日期', 'channel', 'operator_name', 'method']).sort_values(by='客损', ascending=False)
+            show_d = group_and_calc(sub_raw, ['当天日期', 'channel', 'operator_name', 'method']).sort_values(by='客损', ascending=False)
+
             render_native_fast_table(show_d, max_rows=2000, tbl_id="tab1_single", show_summary=True)
 
             st.divider()
