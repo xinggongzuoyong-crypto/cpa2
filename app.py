@@ -815,7 +815,6 @@ else:
             ret_loss_raw['回流日期'] = ret_col[ret_loss_raw.index]
             show_ret = group_and_calc(ret_loss_raw, ['当天日期', '回流日期', 'channel', 'operator_name', 'method']).sort_values(by='客损', ascending=False)
             render_native_fast_table(show_ret, max_rows=2000, tbl_id="tab1_single_ret", show_summary=True)
-
         else:
             st.markdown(f"#### 📊 {quick_range} · 渠道-打手-姿势周期总汇总")
             period_agg = group_and_calc(sub_raw, ['channel', 'operator_name', 'method']).sort_values(by='客损', ascending=False)
