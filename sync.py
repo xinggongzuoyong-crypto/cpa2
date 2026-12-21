@@ -16,40 +16,24 @@ def run_sync(sheet_url: str):
     if not m:
         return 0, "无法解析谷歌表格 ID"
     file_id = m.group(1)
-
-    base_sheet_url = "https://" + domain_prefix + "/spreadsheets/d/" + file_id
+    export_url = "https://" + domain_prefix + "/spreadsheets/d/" + file_id + "/export?format=xlsx"
     try:
-        html_resp = requests.get(base_sheet_url + "/edit", timeout=30)
-        html_txt = html_resp.text
-
-        def find_gid_by_keywords(keywords):
-            # 在谷歌表格网页源码中按工作表名称精准匹配永久 gid
-            for kw in keywords:
-                pat = re.compile(r'"name"\s*:\s*"([^"]*' + re.escape(kw) + r'[^"]*)"[^}]*?"id"\s*:\s*"?(\d+)"?')
-                mt = pat.search(html_txt)
-                if mt:
-                    return mt.group(2)
-                pat_rev = re.compile(r'"id"\s*:\s*"?(\d+)"?[^}]*?"name"\s*:\s*"([^"]*' + re.escape(kw) + r'[^"]*)"')
-                mt2 = pat_rev.search(html_txt)
-                if mt2:
-                    return mt2.group(1)
-            return None
-
-        main_gid = find_gid_by_keywords(["CPA渠道", "CPA"]) or "0"
-        det_gid = find_gid_by_keywords(["首充123单客损", "首充"])
-
-        resp_main = requests.get(f"{base_sheet_url}/export?format=csv&gid={main_gid}", timeout=90)
-        if resp_main.status_code != 200 or b"<html" in resp_main.content[:200].lower():
+        resp = requests.get(export_url, timeout=180)
+        if resp.status_code != 200 or b"<html" in resp.content[:200].lower():
             return 0, "谷歌表格下载失败！请确认已开启【知道链接的任何人可查看】。"
-        df_main = pd.read_csv(BytesIO(resp_main.content), header=None, low_memory=False)
-
-        df_detail = pd.DataFrame()
-        if det_gid:
-            resp_det = requests.get(f"{base_sheet_url}/export?format=csv&gid={det_gid}", timeout=90)
-            if resp_det.status_code == 200 and b"<html" not in resp_det.content[:200].lower():
-                df_detail = pd.read_csv(BytesIO(resp_det.content), header=None, low_memory=False)
     except Exception as e:
-        return 0, f"网络请求或解析异常：{e}"
+        return 0, f"网络请求异常：{e}"
+
+    try:
+        excel_file = BytesIO(resp.content)
+        sheet_names = pd.ExcelFile(excel_file).sheet_names
+        main_sheet = next((s for s in sheet_names if "CPA渠道" in s or ("CPA" in s.upper() and "汇总" not in s)), sheet_names[1] if len(sheet_names) > 1 else sheet_names[0])
+        detail_sheet = next((s for s in sheet_names if "首充" in s and "客损" in s), sheet_names[2] if len(sheet_names) > 2 else None)
+
+        df_main = pd.read_excel(excel_file, sheet_name=main_sheet, header=None)
+        df_detail = pd.read_excel(excel_file, sheet_name=detail_sheet, header=None) if detail_sheet else pd.DataFrame()
+    except Exception as e:
+        return 0, f"解析表格失败：{e}"
 
     def c_int(row, i):
         if i >= len(row): return 0
@@ -152,7 +136,7 @@ def run_sync(sheet_url: str):
         })
 
     if not records:
-        return 0, "在【CPA渠道表】中未解析到最近30天内的有效数据"
+        return 0, f"在【{main_sheet}】中未解析到最近30天内的有效数据"
 
     supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
     supabase.table("channel_stats").delete().like("op_id", f"{file_id}_%").execute()
@@ -160,7 +144,7 @@ def run_sync(sheet_url: str):
 
     for i in range(0, len(records), 500):
         supabase.table("channel_stats").upsert(records[i:i+500]).execute()
-    return len(records), "已从【CPA渠道表】全量无截断同步完成"
+    return len(records), f"已从【{main_sheet}】同步完成"
 
 if __name__ == "__main__":
     sb = create_client(SUPABASE_URL, SUPABASE_KEY)
