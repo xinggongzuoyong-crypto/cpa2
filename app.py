@@ -321,7 +321,11 @@ def add_cpa_ratios(agg):
     return agg.drop(columns=['回锅肉'], errors='ignore')
 
 def group_and_calc(sub_df, g_cols):
-    agg = sub_df.groupby(g_cols, as_index=False).agg(
+    sub_df = sub_df.copy()
+    for c in g_cols:
+        if c in sub_df.columns:
+            sub_df[c] = sub_df[c].fillna("")
+    agg = sub_df.groupby(g_cols, as_index=False, dropna=False).agg(
         下载=('downloads', 'sum'), 首充=('first_pay', 'sum'),
         大首充=('big_first_pay', 'sum'), 一单=('second_pay', 'sum'), 三充=('third_pay', 'sum'),
         大三充=('big_third_pay', 'sum'), 四充=('fourth_pay', 'sum'),
