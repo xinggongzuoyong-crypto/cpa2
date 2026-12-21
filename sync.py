@@ -127,8 +127,9 @@ def run_sync(sheet_url: str):
         loss = c_flt(row, 20)
         rcost = c_flt(row, 22)
 
-        if dl == 0 and p1 == 0 and p3 == 0 and loss == 0 and rcost == 0 and ch == "未知渠道":
+        if dl == 0 and p1 == 0 and p3 == 0 and loss == 0 and rcost == 0:
             continue
+
         k = (rec_date, card_k, ch, op, mtd)
         op_id = f"{file_id}_{rec_date}_{code_id}_{card_k}_{row_idx}"
         records.append({
