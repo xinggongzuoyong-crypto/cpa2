@@ -806,7 +806,7 @@ else:
 
             st.divider()
             st.markdown(f"#### 🔄 {sel_single_dt} · 当日回流客损渠道（有回流日期且客损 > 0）")
-            ret_loss_raw = sub_raw[is_ret_mask & (sub_raw['客损'] > 0)].copy()
+            ret_loss_raw = sub_raw[is_ret_mask & (sub_raw['loss'] > 0)].copy()
             if ret_loss_raw.empty:
                 st.info(f"💡 {sel_single_dt} 暂无产生客损的回流渠道记录。")
             else:
