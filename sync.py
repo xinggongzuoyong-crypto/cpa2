@@ -114,8 +114,18 @@ def run_sync(sheet_url: str):
         raw_ret = c_str(row, 1)
         code_id = c_str(row, 2)
         card_k = c_str(row, 8)
-        is_today_new = any(k in raw_ret for k in ["当日", "当天", "新增", "新加"])
-        ret_date = rec_date if is_today_new else "2000-01-01"
+        is_today_new = (not raw_ret) or any(k in raw_ret for k in ["当日", "当天", "新增", "新加"])
+        if is_today_new:
+            ret_date = ""
+        else:
+            try:
+                if raw_ret.replace('.', '', 1).isdigit():
+                    ret_date = (pd.Timestamp('1899-12-30') + pd.to_timedelta(float(raw_ret), unit='D')).strftime('%Y-%m-%d')
+                else:
+                    ret_date = pd.to_datetime(raw_ret).strftime('%Y-%m-%d')
+            except Exception:
+                ret_date = raw_ret
+
         ch, op = normalize_ch_op(c_str(row, 9, "未知渠道"), c_str(row, 10, "未知打手"))
         mtd = c_str(row, 11, "未知姿势")
         dl = c_int(row, 12)
@@ -131,6 +141,7 @@ def run_sync(sheet_url: str):
 
         if (not is_today_new) and dl == 0 and p1 == 0 and p3 == 0 and loss == 0 and rcost == 0:
             continue
+
         k = (rec_date, card_k, ch, op, mtd)
         op_id = f"{file_id}_{rec_date}_{code_id}_{card_k}_{row_idx}"
         records.append({
