@@ -370,7 +370,8 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summa
         t_mult = round(t_loss / t_cost, 1) if t_cost > 0 else 0.0
         bp1_pct = int(round(t_bp1 / t_p1 * 100)) if t_p1 > 0 else 0
         bp3_pct = int(round(t_bp3 / t_p3 * 100)) if t_p3 > 0 else 0
-        unk_loss = float(target_df[target_df["渠道"].astype(str).str.contains("未知渠道", na=False)][loss_col].sum()) if "渠道" in target_df.columns else 0.0
+        ch_col = "渠道" if "渠道" in target_df.columns else ("channel" if "channel" in target_df.columns else None)
+        unk_loss = float(target_df[target_df[ch_col].astype(str).str.contains("未知渠道", na=False)][loss_col].sum()) if ch_col else 0.0
         unk_pct = int(round(unk_loss / t_loss * 100)) if t_loss > 0 else 0
 
         st.info(
