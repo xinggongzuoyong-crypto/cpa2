@@ -150,7 +150,11 @@ def run_sync(sheet_url: str):
 
     for i in range(0, len(records), 500):
         supabase.table("channel_stats").upsert(records[i:i+500]).execute()
-    return len(records), f"已从【{main_sheet}】同步完成"
+
+    r21_cnt = sum(1 for r in records if r["record_date"] == "2026-12-21")
+    r21_dl = sum(r["downloads"] for r in records if r["record_date"] == "2026-12-21")
+    return len(records), f"表【{main_sheet}】共{len(main_rows)}行 | 21号入库{r21_cnt}条(下载{r21_dl})"
+
 
 if __name__ == "__main__":
     sb = create_client(SUPABASE_URL, SUPABASE_KEY)
