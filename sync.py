@@ -114,7 +114,8 @@ def run_sync(sheet_url: str):
         raw_ret = c_str(row, 1)
         code_id = c_str(row, 2)
         card_k = c_str(row, 8)
-        ret_date = rec_date if any(k in raw_ret for k in ["当日", "当天", "新增", "新加"]) else "2000-01-01"
+        is_today_new = any(k in raw_ret for k in ["当日", "当天", "新增", "新加"])
+        ret_date = rec_date if is_today_new else "2000-01-01"
         ch, op = normalize_ch_op(c_str(row, 9, "未知渠道"), c_str(row, 10, "未知打手"))
         mtd = c_str(row, 11, "未知姿势")
         dl = c_int(row, 12)
@@ -128,7 +129,7 @@ def run_sync(sheet_url: str):
         loss = c_flt(row, 20)
         rcost = c_flt(row, 22)
 
-        if dl == 0 and p1 == 0 and p3 == 0 and loss == 0 and rcost == 0:
+        if (not is_today_new) and dl == 0 and p1 == 0 and p3 == 0 and loss == 0 and rcost == 0:
             continue
         k = (rec_date, card_k, ch, op, mtd)
         op_id = f"{file_id}_{rec_date}_{code_id}_{card_k}_{row_idx}"
