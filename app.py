@@ -811,11 +811,11 @@ else:
         ret_loss_raw = sub_raw[is_ret_mask & (sub_raw['客损'] > 0)].copy()
         if ret_loss_raw.empty:
             st.info(f"💡 {sel_single_dt} 暂无产生客损的回流渠道记录。")
-        else:
+    else:
             ret_loss_raw['回流日期'] = ret_col[ret_loss_raw.index]
             show_ret = group_and_calc(ret_loss_raw, ['当天日期', '回流日期', 'channel', 'operator_name', 'method']).sort_values(by='客损', ascending=False)
             render_native_fast_table(show_ret, max_rows=2000, tbl_id="tab1_single_ret", show_summary=True)
-        else:
+    else:
         st.markdown(f"#### 📊 {quick_range} · 渠道-打手-姿势周期总汇总")
             period_agg = group_and_calc(sub_raw, ['channel', 'operator_name', 'method']).sort_values(by='客损', ascending=False)
             ret_s = df['return_date'].fillna('').astype(str).str.strip() if 'return_date' in df.columns else pd.Series('', index=df.index)
