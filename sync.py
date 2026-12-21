@@ -101,10 +101,16 @@ def run_sync(sheet_url: str):
         raw_d = str(row[0]).strip()
         if "粉量" in raw_d or "当天日期" in raw_d or "合计" in raw_d or "总计" in raw_d:
             continue
-        try: rec_date = pd.to_datetime(raw_d).strftime('%Y-%m-%d')
-        except: continue
+        try:
+            if raw_d.replace('.', '', 1).isdigit():
+                rec_date = (pd.Timestamp('1899-12-30') + pd.to_timedelta(float(raw_d), unit='D')).strftime('%Y-%m-%d')
+            else:
+                rec_date = pd.to_datetime(raw_d).strftime('%Y-%m-%d')
+        except:
+            continue
         if rec_date < cutoff_str:
             continue
+
         raw_ret = c_str(row, 1)
         code_id = c_str(row, 2)
         card_k = c_str(row, 8)
