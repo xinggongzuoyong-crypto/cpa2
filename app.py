@@ -370,12 +370,15 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summa
         t_mult = round(t_loss / t_cost, 1) if t_cost > 0 else 0.0
         bp1_pct = int(round(t_bp1 / t_p1 * 100)) if t_p1 > 0 else 0
         bp3_pct = int(round(t_bp3 / t_p3 * 100)) if t_p3 > 0 else 0
+        unk_loss = float(target_df[target_df["渠道"].astype(str).str.contains("未知渠道", na=False)][loss_col].sum()) if "渠道" in target_df.columns else 0.0
+        unk_pct = int(round(unk_loss / t_loss * 100)) if t_loss > 0 else 0
 
         st.info(
             f"📊 **当前筛选全部 {len(target_df)} 条总计** ｜ 下载：**{t_dl}** ｜ 综合粉单价：**{t_fp}** ｜ "
-            f"首充：**{t_p1}**（大首充 **{t_bp1}** / **{bp1_pct}%**）｜ 三充：**{t_p3}**（大三充 **{t_bp3}** / **{bp3_pct}%**）｜ "
-            f"资源费：**{t_cost}** ｜ 总客损：**{t_loss}** ｜ 综合倍数：**{t_mult}**"
+            f"首充：**{t_p1}**（大首充 **{t_bp1}** / **{bp1_pct}%**） ｜ 三充：**{t_p3}**（大三充 **{t_bp3}** / **{bp3_pct}%**） ｜ "
+            f"资源费：**{t_cost}** ｜ 总客损：**{t_loss}** ｜ 综合倍数：**{t_mult}** ｜ 未知占比：**{unk_pct}%**"
         )
+
 
     cols = list(display_df.columns)
     th_list = []
