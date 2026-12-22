@@ -823,7 +823,7 @@ else:
             st.markdown(f"#### 📊 {quick_range} · 渠道-打手-姿势周期总汇总")
             period_agg = group_and_calc(sub_raw, ['channel', 'operator_name', 'method']).sort_values(by='客损', ascending=False)
             ret_s = df['return_date'].fillna('').astype(str).str.strip() if 'return_date' in df.columns else pd.Series('', index=df.index)
-            new_today_df = df[(df['当天日期'] == bj_today_str) & (ret_s == bj_today_str)]
+            new_today_df = df[(df['当天日期'] == bj_today_str) & ((ret_s == '') | (ret_s == bj_today_str))]
             today_pairs = set(zip(new_today_df['channel'], new_today_df['operator_name'], new_today_df['method']))
             today_col = [("✅ 今日已排" if (r['channel'], r['operator_name'], r['method']) in today_pairs else "-") for _, r in period_agg.iterrows()]
 
