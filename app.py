@@ -444,8 +444,8 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summa
         th {{ position: sticky; top: 0; background: #f8fafc; color: #334155; font-weight: 600; padding: 6px 6px; border-bottom: 1px solid #cbd5e1; border-right: 1px solid #eef2f6; cursor: pointer; white-space: nowrap; z-index: 2; text-align: center; }}
         th:hover {{ filter: brightness(0.95); }}
         td {{ padding: 5px 6px; border-bottom: 1px solid #f1f5f9; border-right: 1px solid #f8fafc; color: #1e293b; white-space: nowrap; cursor: cell; text-align: center; }}
-        tbody tr:hover td {{ background-color: #dbeafe !important; }}
-        tbody tr:hover td:first-child {{ background-color: #bfdbfe !important; }}
+        tbody tr:hover td, tbody tr.row-hover td {{ background-color: #dbeafe !important; }}
+        tbody tr:hover td:first-child, tbody tr.row-hover td:first-child {{ background-color: #bfdbfe !important; }}
         td.sel {{ box-shadow: inset 0 0 0 999px rgba(37, 99, 235, 0.12) !important; }}
         td.sel-t {{ border-top: 2px solid #2563eb !important; }}
         td.sel-b {{ border-bottom: 2px solid #2563eb !important; }}
@@ -629,12 +629,23 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summa
             setTimeout(() => {{ if (isDown) dragReady = true; }}, 80);
         }});
 
+        let lastHoverTr = null;
         tbl.addEventListener('mouseover', (e) => {{
+            const td = e.target.closest('td');
+            if (td && td.parentElement !== lastHoverTr) {{
+                if (lastHoverTr) lastHoverTr.classList.remove('row-hover');
+                lastHoverTr = td.parentElement;
+                lastHoverTr.classList.add('row-hover');
+            }}
             if (!isDown || !dragReady || !startCell) return;
             if (e.buttons !== 1) {{ isDown = false; dragReady = false; return; }}
-            const td = e.target.closest('td');
-            if (!td) return;
-            selectRange(startCell, getCoords(td));
+            if (td) selectRange(startCell, getCoords(td));
+        }});
+        tbl.addEventListener('mouseleave', () => {{
+            if (lastHoverTr) {{
+                lastHoverTr.classList.remove('row-hover');
+                lastHoverTr = null;
+            }}
         }});
 
         const stopDrag = () => {{ isDown = false; dragReady = false; }};
@@ -677,6 +688,13 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summa
             if (oldBar) oldBar.remove();
             pDoc.querySelectorAll('iframe').forEach(f => {{
                 f.style.removeProperty('display');
+                f.style.removeProperty('position');
+                f.style.removeProperty('top');
+                f.style.removeProperty('left');
+                f.style.removeProperty('right');
+                f.style.removeProperty('width');
+                f.style.removeProperty('z-index');
+                f.style.removeProperty('background');
                 if (f.dataset.origH) {{
                     f.style.height = f.dataset.origH.includes('px') ? f.dataset.origH : (f.dataset.origH + 'px');
                 }}
@@ -714,26 +732,26 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summa
                 pDoc.body.dataset.cpaFsActive = '1';
                 iframe.dataset.origH = iframe.style.height || iframe.getAttribute('height') || '{exact_height + 6}';
                 const sidebar = pDoc.querySelector('section[data-testid="stSidebar"]');
-                const mainBlock = pDoc.querySelector('.block-container');
                 const hdr = pDoc.querySelector('header[data-testid="stHeader"]');
                 if (sidebar) sidebar.style.setProperty('display', 'none', 'important');
                 if (hdr) hdr.style.setProperty('display', 'none', 'important');
-                if (mainBlock) {{
-                    mainBlock.style.setProperty('max-width', '100%', 'important');
-                    mainBlock.style.setProperty('padding', '4px 10px 0 10px', 'important');
-                }}
+
                 const st = pDoc.createElement('style');
                 st.id = 'fs-inline-filter-css';
-                st.textContent = '.block-container [data-testid="stRadio"], .block-container [data-testid="stAlert"], .block-container h4, .block-container hr {{ display: none !important; }} '
-                    + '.block-container [data-testid="stHorizontalBlock"]:has([data-testid="stSelectbox"], [data-testid="stMultiSelect"]) {{ position: fixed !important; top: 6px !important; left: 225px !important; width: 540px !important; z-index: 999999 !important; gap: 6px !important; background: transparent !important; }} '
+                st.textContent = '.block-container [data-testid="stHorizontalBlock"]:has([data-testid="stSelectbox"], [data-testid="stMultiSelect"]) {{ position: fixed !important; top: 12px !important; left: 225px !important; width: 540px !important; z-index: 999999 !important; gap: 6px !important; background: transparent !important; }} '
                     + '.block-container [data-testid="stHorizontalBlock"]:has([data-testid="stSelectbox"], [data-testid="stMultiSelect"]) label {{ display: none !important; }} '
                     + '.block-container [data-testid="stHorizontalBlock"]:has([data-testid="stSelectbox"], [data-testid="stMultiSelect"]) div[data-baseweb="select"] > div {{ min-height: 24px !important; height: 24px !important; font-size: 11.5px !important; padding-top: 0 !important; padding-bottom: 0 !important; }}';
                 pDoc.head.appendChild(st);
-                pDoc.querySelectorAll('iframe').forEach(f => {{
-                    if (f !== iframe && f.clientHeight > 80) f.style.setProperty('display', 'none', 'important');
-                }});
-                const targetH = Math.max(540, window.parent.innerHeight - 22);
-                iframe.style.height = targetH + 'px';
+
+                const targetH = Math.max(540, window.parent.innerHeight - 16);
+                iframe.style.setProperty('position', 'fixed', 'important');
+                iframe.style.setProperty('top', '8px', 'important');
+                iframe.style.setProperty('left', '10px', 'important');
+                iframe.style.setProperty('width', 'calc(100vw - 20px)', 'important');
+                iframe.style.setProperty('height', targetH + 'px', 'important');
+                iframe.style.setProperty('z-index', '999990', 'important');
+                iframe.style.setProperty('background', '#ffffff', 'important');
+
                 if (scrollBox) scrollBox.style.maxHeight = (targetH - 64) + 'px';
                 if (btn) {{
                     btn.textContent = '✕ 退出 (Esc)';
