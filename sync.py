@@ -114,9 +114,10 @@ def run_sync(sheet_url: str):
         raw_ret = c_str(row, 1)
         code_id = c_str(row, 2)
         card_k = c_str(row, 8)
-        is_today_new = (not raw_ret) or any(k in raw_ret for k in ["当日", "当天", "新增", "新加"])
+        is_today_new = any(k in raw_ret for k in ["当日", "当天", "新增", "新加"])
         if is_today_new:
-            ret_date = ""
+            ret_date = "TODAY_NEW"
+
         else:
             try:
                 if raw_ret.replace('.', '', 1).isdigit():
