@@ -439,13 +439,13 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summa
     <style>
         body {{ margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }}
         .wrap {{ border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; background: #fff; }}
-        .tbl-scroll {{ max-height: {exact_height - 64}px; overflow: auto; }}
+        .tbl-scroll {{ max-height: {exact_height - 64}px; overflow: auto; padding-bottom: 22px; box-sizing: border-box; }}
         table {{ width: auto; min-width: 100%; border-collapse: collapse; font-size: 12.5px; text-align: center; }}
         th {{ position: sticky; top: 0; background: #f8fafc; color: #334155; font-weight: 600; padding: 6px 6px; border-bottom: 1px solid #cbd5e1; border-right: 1px solid #eef2f6; cursor: pointer; white-space: nowrap; z-index: 2; text-align: center; }}
         th:hover {{ filter: brightness(0.95); }}
         td {{ padding: 5px 6px; border-bottom: 1px solid #f1f5f9; border-right: 1px solid #f8fafc; color: #1e293b; white-space: nowrap; cursor: cell; text-align: center; }}
-        tr:hover td {{ background-color: #dbeafe !important; }}
-        tr:hover td:first-child {{ background-color: #bfdbfe !important; }}
+        tbody tr:hover td {{ background-color: #dbeafe !important; }}
+        tbody tr:hover td:first-child {{ background-color: #bfdbfe !important; }}
         td.sel {{ box-shadow: inset 0 0 0 999px rgba(37, 99, 235, 0.12) !important; }}
         td.sel-t {{ border-top: 2px solid #2563eb !important; }}
         td.sel-b {{ border-bottom: 2px solid #2563eb !important; }}
@@ -465,13 +465,13 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summa
             <button class="cp-btn" id="fsBtn" style="background:#0f172a; padding:2px 10px;" onclick="toggleFullScreen()">⛶ 全屏查看</button>
         </div>
         <div class="tbl-scroll">
-
-
             <table id="grid">
                 <thead><tr>{ths}</tr></thead>
                 <tbody>{''.join(rows_html)}</tbody>
             </table>
+            <div style="height:16px;"></div>
         </div>
+
         <div id="floatTip" style="display:none; position:fixed; z-index:999999; background:rgba(15,23,42,0.92); color:#fff; padding:5px 10px; border-radius:6px; font-size:12px; pointer-events:none; box-shadow:0 4px 12px rgba(0,0,0,0.25); white-space:nowrap;"></div>
         <div class="status-bar" id="sbar">
             <span>💡 鼠标拖选格子自动算<b>总和/平均/计数</b>，按 <b>Ctrl+C</b> 可直接复制到 Excel</span>
@@ -671,23 +671,51 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summa
             rows.forEach(r => tbody.appendChild(r));
         }}
 
-        let isFull = false;
+        function exitFullScreenForce() {{
+            const pDoc = window.parent.document;
+            const oldBar = pDoc.getElementById('fs-inline-filter-css');
+            if (oldBar) oldBar.remove();
+            pDoc.querySelectorAll('iframe').forEach(f => {{
+                f.style.removeProperty('display');
+                if (f.dataset.origH) {{
+                    f.style.height = f.dataset.origH.includes('px') ? f.dataset.origH : (f.dataset.origH + 'px');
+                }}
+            }});
+            const sidebar = pDoc.querySelector('section[data-testid="stSidebar"]');
+            const mainBlock = pDoc.querySelector('.block-container');
+            const hdr = pDoc.querySelector('header[data-testid="stHeader"]');
+            if (sidebar) sidebar.style.removeProperty('display');
+            if (hdr) hdr.style.removeProperty('display');
+            if (mainBlock) {{
+                mainBlock.style.removeProperty('max-width');
+                mainBlock.style.removeProperty('padding');
+            }}
+            const btn = document.getElementById('fsBtn');
+            const scrollBox = document.querySelector('.tbl-scroll');
+            if (scrollBox) scrollBox.style.maxHeight = '{exact_height - 64}px';
+            if (btn) {{
+                btn.textContent = '⛶ 全屏查看';
+                btn.style.background = '#0f172a';
+                btn.style.padding = '2px 10px';
+                btn.style.fontSize = '12px';
+            }}
+            pDoc.body.dataset.cpaFsActive = '';
+        }}
+
         function toggleFullScreen() {{
             const iframe = window.frameElement;
             const btn = document.getElementById('fsBtn');
             const scrollBox = document.querySelector('.tbl-scroll');
             const pDoc = window.parent.document;
-            const sidebar = pDoc.querySelector('section[data-testid="stSidebar"]');
-            const mainBlock = pDoc.querySelector('.block-container');
-            const hdr = pDoc.querySelector('header[data-testid="stHeader"]');
             if (!iframe) return;
-            isFull = !isFull;
 
-            const oldBar = pDoc.getElementById('fs-inline-filter-css');
-            if (oldBar) oldBar.remove();
-
-            if (isFull) {{
-                iframe.dataset.origH = iframe.style.height || iframe.getAttribute('height') || '';
+            const currentlyFull = (pDoc.body.dataset.cpaFsActive === '1') || !!pDoc.getElementById('fs-inline-filter-css');
+            if (!currentlyFull) {{
+                pDoc.body.dataset.cpaFsActive = '1';
+                iframe.dataset.origH = iframe.style.height || iframe.getAttribute('height') || '{exact_height + 6}';
+                const sidebar = pDoc.querySelector('section[data-testid="stSidebar"]');
+                const mainBlock = pDoc.querySelector('.block-container');
+                const hdr = pDoc.querySelector('header[data-testid="stHeader"]');
                 if (sidebar) sidebar.style.setProperty('display', 'none', 'important');
                 if (hdr) hdr.style.setProperty('display', 'none', 'important');
                 if (mainBlock) {{
@@ -704,8 +732,6 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summa
                 pDoc.querySelectorAll('iframe').forEach(f => {{
                     if (f !== iframe && f.clientHeight > 80) f.style.setProperty('display', 'none', 'important');
                 }});
-
-
                 const targetH = Math.max(540, window.parent.innerHeight - 22);
                 iframe.style.height = targetH + 'px';
                 if (scrollBox) scrollBox.style.maxHeight = (targetH - 64) + 'px';
@@ -716,31 +742,25 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summa
                     btn.style.fontSize = '11px';
                 }}
             }} else {{
-                pDoc.querySelectorAll('iframe').forEach(f => f.style.removeProperty('display'));
-                if (sidebar) sidebar.style.removeProperty('display');
-                if (hdr) hdr.style.removeProperty('display');
-                if (mainBlock) {{
-                    mainBlock.style.removeProperty('max-width');
-                    mainBlock.style.removeProperty('padding');
-                }}
-                if (iframe.dataset.origH) {{
-                    iframe.style.height = iframe.dataset.origH.includes('px') ? iframe.dataset.origH : (iframe.dataset.origH + 'px');
-                }}
-                if (scrollBox) scrollBox.style.maxHeight = '{exact_height - 64}px';
-                if (btn) {{
-                    btn.textContent = '⛶ 全屏查看';
-                    btn.style.background = '#0f172a';
-                    btn.style.padding = '2px 10px';
-                    btn.style.fontSize = '12px';
-                }}
+                exitFullScreenForce();
             }}
         }}
 
+        // 每次页面筛选重载时，如果之前残留了全屏状态则自动还原，防止筛选重绘后点退出没反应
+        (function syncFsOnLoad() {{
+            const pDoc = window.parent.document;
+            if (pDoc.body.dataset.cpaFsActive === '1') {{
+                exitFullScreenForce();
+            }}
+        }})();
+
         document.addEventListener('keydown', (e) => {{
-            if (e.key === 'Escape' && isFull) toggleFullScreen();
+            if (e.key === 'Escape') exitFullScreenForce();
+        }});
+        window.parent.document.addEventListener('keydown', (e) => {{
+            if (e.key === 'Escape') exitFullScreenForce();
         }});
 
-    </script>
 
     </body>
     </html>
