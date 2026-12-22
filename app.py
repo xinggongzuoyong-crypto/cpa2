@@ -461,7 +461,7 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summa
     <body>
     <div class="wrap" tabindex="0" id="wrapBox">
         <div style="height:30px; background:#f8fafc; border-bottom:1px solid #cbd5e1; padding:0 10px; display:flex; align-items:center; justify-content:space-between; font-size:12px; color:#64748b;">
-            <span>📌 支持点击表头排序 · 拖拽框选自动计算</span>
+            <span>📌 排序 · 框选自动计算</span>
             <button class="cp-btn" id="fsBtn" style="background:#0f172a; padding:2px 10px;" onclick="toggleFullScreen()">⛶ 全屏查看</button>
         </div>
         <div class="tbl-scroll">
@@ -738,9 +738,8 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summa
 
                 const st = pDoc.createElement('style');
                 st.id = 'fs-inline-filter-css';
-                st.textContent = '.block-container [data-testid="stHorizontalBlock"]:has([data-testid="stSelectbox"], [data-testid="stMultiSelect"]) {{ position: fixed !important; top: 11px !important; left: 195px !important; width: 520px !important; z-index: 999999 !important; gap: 6px !important; background: transparent !important; }} '
-                    + '.block-container [data-testid="stHorizontalBlock"]:has([data-testid="stSelectbox"], [data-testid="stMultiSelect"]) label {{ display: none !important; }} '
-                    + '.block-container [data-testid="stHorizontalBlock"]:has([data-testid="stSelectbox"], [data-testid="stMultiSelect"]) div[data-baseweb="select"], .block-container [data-testid="stHorizontalBlock"]:has([data-testid="stSelectbox"], [data-testid="stMultiSelect"]) div[data-baseweb="select"] > div {{ min-height: 22px !important; height: 22px !important; max-height: 22px !important; font-size: 11.5px !important; padding-top: 0 !important; padding-bottom: 0 !important; line-height: 20px !important; border-radius: 4px !important; }}';
+                st.textContent = '.block-container [data-testid="stHorizontalBlock"]:has([data-testid="stSelectbox"], [data-testid="stMultiSelect"]) {{ position: fixed !important; top: 4px !important; left: 145px !important; width: 640px !important; z-index: 999999 !important; gap: 4px !important; background: transparent !important; transform: scale(0.68); transform-origin: left center; }} '
+                    + '.block-container [data-testid="stHorizontalBlock"]:has([data-testid="stSelectbox"], [data-testid="stMultiSelect"]) label {{ display: none !important; }} ';
           pDoc.head.appendChild(st);
 
                 const targetH = Math.max(540, window.parent.innerHeight - 16);
