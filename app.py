@@ -798,12 +798,14 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summa
                 + '.block-container [data-testid="stHorizontalBlock"]:has([data-testid="stSelectbox"], [data-testid="stMultiSelect"]) label {{ display: none !important; }} '
                 + '.block-container [data-testid="stHorizontalBlock"]:has([data-testid="stSelectbox"], [data-testid="stMultiSelect"]) div[data-baseweb="select"] * {{ font-weight: 600 !important; color: #0f172a !important; font-size: 13.5px !important; }}';
 
-            const targetH = Math.max(540, window.parent.innerHeight - 16);
+const targetH = Math.max(540, window.parent.innerHeight);
             iframe.style.setProperty('position', 'fixed', 'important');
-            iframe.style.setProperty('top', '8px', 'important');
-            iframe.style.setProperty('left', '10px', 'important');
-            iframe.style.setProperty('width', 'calc(100vw - 20px)', 'important');
+            iframe.style.setProperty('top', '0px', 'important');
+            iframe.style.setProperty('left', '0px', 'important');
+            iframe.style.setProperty('width', '100vw', 'important');
             iframe.style.setProperty('height', targetH + 'px', 'important');
+            iframe.style.setProperty('padding', '8px 10px', 'important');
+            iframe.style.setProperty('box-sizing', 'border-box', 'important');
             iframe.style.setProperty('z-index', '999990', 'important');
             iframe.style.setProperty('background', '#ffffff', 'important');
 
