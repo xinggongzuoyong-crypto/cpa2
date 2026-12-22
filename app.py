@@ -460,8 +460,8 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summa
     </head>
     <body>
     <div class="wrap" tabindex="0" id="wrapBox">
-        <div style="height:30px; background:#f8fafc; border-bottom:1px solid #cbd5e1; padding:0 10px; display:flex; align-items:center; justify-content:space-between; font-size:12px; color:#64748b;">
-            <span>📌 排序 · 框选自动计算</span>
+        <div style="height:34px; background:#f8fafc; border-bottom:1px solid #cbd5e1; padding:0 10px; display:flex; align-items:center; justify-content:space-between; font-size:12px; color:#64748b;">
+            <span>📌 排序 · 框选</span>
             <button class="cp-btn" id="fsBtn" style="background:#0f172a; padding:2px 10px;" onclick="toggleFullScreen()">⛶ 全屏查看</button>
         </div>
         <div class="tbl-scroll">
@@ -720,44 +720,59 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summa
             pDoc.body.dataset.cpaFsActive = '';
         }}
 
-        function toggleFullScreen() {{
+        function applyFullScreenToThisFrame() {{
             const iframe = window.frameElement;
             const btn = document.getElementById('fsBtn');
             const scrollBox = document.querySelector('.tbl-scroll');
             const pDoc = window.parent.document;
             if (!iframe) return;
 
-            const currentlyFull = (pDoc.body.dataset.cpaFsActive === '1') || !!pDoc.getElementById('fs-inline-filter-css');
-            if (!currentlyFull) {{
-                pDoc.body.dataset.cpaFsActive = '1';
+            const allFrames = Array.from(pDoc.querySelectorAll('iframe'));
+            const myIdx = allFrames.indexOf(iframe);
+            pDoc.body.dataset.cpaFsActive = '1';
+            pDoc.body.dataset.cpaFsIdx = String(myIdx);
+
+            if (!iframe.dataset.origH) {{
                 iframe.dataset.origH = iframe.style.height || iframe.getAttribute('height') || '{exact_height + 6}';
-                const sidebar = pDoc.querySelector('section[data-testid="stSidebar"]');
-                const hdr = pDoc.querySelector('header[data-testid="stHeader"]');
-                if (sidebar) sidebar.style.setProperty('display', 'none', 'important');
-                if (hdr) hdr.style.setProperty('display', 'none', 'important');
+            }}
+            const sidebar = pDoc.querySelector('section[data-testid="stSidebar"]');
+            const hdr = pDoc.querySelector('header[data-testid="stHeader"]');
+            if (sidebar) sidebar.style.setProperty('display', 'none', 'important');
+            if (hdr) hdr.style.setProperty('display', 'none', 'important');
 
-                const st = pDoc.createElement('style');
+            let st = pDoc.getElementById('fs-inline-filter-css');
+            if (!st) {{
+                st = pDoc.createElement('style');
                 st.id = 'fs-inline-filter-css';
-                st.textContent = '.block-container [data-testid="stHorizontalBlock"]:has([data-testid="stSelectbox"], [data-testid="stMultiSelect"]) {{ position: fixed !important; top: 4px !important; left: 145px !important; width: 640px !important; z-index: 999999 !important; gap: 4px !important; background: transparent !important; transform: scale(0.68); transform-origin: left center; }} '
-                    + '.block-container [data-testid="stHorizontalBlock"]:has([data-testid="stSelectbox"], [data-testid="stMultiSelect"]) label {{ display: none !important; }} ';
-          pDoc.head.appendChild(st);
+                pDoc.head.appendChild(st);
+            }}
+            st.textContent = '.block-container [data-testid="stHorizontalBlock"]:has([data-testid="stSelectbox"], [data-testid="stMultiSelect"]) {{ position: fixed !important; top: 5px !important; left: 132px !important; width: 640px !important; z-index: 999999 !important; gap: 6px !important; background: transparent !important; transform: scale(0.76); transform-origin: left center; }} '
+                + '.block-container [data-testid="stHorizontalBlock"]:has([data-testid="stSelectbox"], [data-testid="stMultiSelect"]) label {{ display: none !important; }} '
+                + '.block-container [data-testid="stHorizontalBlock"]:has([data-testid="stSelectbox"], [data-testid="stMultiSelect"]) div[data-baseweb="select"] * {{ font-weight: 600 !important; color: #0f172a !important; font-size: 13.5px !important; }}';
 
-                const targetH = Math.max(540, window.parent.innerHeight - 16);
-                iframe.style.setProperty('position', 'fixed', 'important');
-                iframe.style.setProperty('top', '8px', 'important');
-                iframe.style.setProperty('left', '10px', 'important');
-                iframe.style.setProperty('width', 'calc(100vw - 20px)', 'important');
-                iframe.style.setProperty('height', targetH + 'px', 'important');
-                iframe.style.setProperty('z-index', '999990', 'important');
-                iframe.style.setProperty('background', '#ffffff', 'important');
+            const targetH = Math.max(540, window.parent.innerHeight - 16);
+            iframe.style.setProperty('position', 'fixed', 'important');
+            iframe.style.setProperty('top', '8px', 'important');
+            iframe.style.setProperty('left', '10px', 'important');
+            iframe.style.setProperty('width', 'calc(100vw - 20px)', 'important');
+            iframe.style.setProperty('height', targetH + 'px', 'important');
+            iframe.style.setProperty('z-index', '999990', 'important');
+            iframe.style.setProperty('background', '#ffffff', 'important');
 
-                if (scrollBox) scrollBox.style.maxHeight = (targetH - 64) + 'px';
-                if (btn) {{
-                    btn.textContent = '✕ 退出 (Esc)';
-                    btn.style.background = '#dc2626';
-                    btn.style.padding = '1px 7px';
-                    btn.style.fontSize = '11px';
-                }}
+            if (scrollBox) scrollBox.style.maxHeight = (targetH - 68) + 'px';
+            if (btn) {{
+                btn.textContent = '✕ 退出 (Esc)';
+                btn.style.background = '#dc2626';
+                btn.style.padding = '2px 8px';
+                btn.style.fontSize = '11.5px';
+            }}
+        }}
+
+        function toggleFullScreen() {{
+            const pDoc = window.parent.document;
+            const currentlyFull = (pDoc.body.dataset.cpaFsActive === '1');
+            if (!currentlyFull) {{
+                applyFullScreenToThisFrame();
             }} else {{
                 exitFullScreenForce();
             }}
@@ -765,8 +780,13 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summa
 
         (function syncFsOnLoad() {{
             const pDoc = window.parent.document;
-            if (pDoc.body.dataset.cpaFsActive === '1') {{
-                exitFullScreenForce();
+            const iframe = window.frameElement;
+            if (pDoc.body.dataset.cpaFsActive === '1' && iframe) {{
+                const allFrames = Array.from(pDoc.querySelectorAll('iframe'));
+                const myIdx = String(allFrames.indexOf(iframe));
+                if (pDoc.body.dataset.cpaFsIdx === myIdx) {{
+                    setTimeout(applyFullScreenToThisFrame, 50);
+                }}
             }}
         }})();
 
@@ -776,6 +796,7 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summa
         window.parent.document.addEventListener('keydown', (e) => {{
             if (e.key === 'Escape') exitFullScreenForce();
         }});
+
     </script>
 
 
