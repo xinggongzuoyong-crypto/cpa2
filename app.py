@@ -45,6 +45,7 @@ st.set_page_config(page_title="鼎力CPA渠道数据汇总", page_icon="🚀", l
 
 st.markdown("""
 <style>
+    .stApp { background-color: #f4f6f9 !important; }
     .block-container { padding-top: 1.0rem !important; padding-bottom: 3.5rem !important; max-width: 98% !important; }
     header[data-testid="stHeader"] { background: transparent !important; }
     [data-testid="stToolbarActions"], [data-testid="stAppDeployButton"],
@@ -53,12 +54,21 @@ st.markdown("""
     div[class*="viewerBadge_container"] {
         display: none !important; visibility: hidden !important;
     }
-    section[data-testid="stSidebar"] { width: 225px !important; min-width: 225px !important; max-width: 225px !important; }
-    section[data-testid="stSidebar"] > div:first-child { padding-top: 1.0rem !important; padding-left: 0.7rem !important; padding-right: 0.7rem !important; }
-    section[data-testid="stSidebar"] div[role="radiogroup"] label {
-        padding: 6px 10px; border-radius: 6px; margin-bottom: 2px; transition: background 0.15s;
+    section[data-testid="stSidebar"] {
+        width: 230px !important; min-width: 230px !important; max-width: 230px !important;
+        background-color: #ffffff !important; border-right: 1px solid #e2e8f0 !important;
     }
-    section[data-testid="stSidebar"] div[role="radiogroup"] label:hover { background-color: #e2e8f0; }
+    section[data-testid="stSidebar"] > div:first-child { padding-top: 1.0rem !important; padding-left: 0.75rem !important; padding-right: 0.75rem !important; }
+    section[data-testid="stSidebar"] div[role="radiogroup"] label {
+        padding: 7px 10px; border-radius: 8px; margin-bottom: 3px; transition: all 0.15s; font-size: 13.5px;
+    }
+    section[data-testid="stSidebar"] div[role="radiogroup"] label:hover { background-color: #f1f5f9; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 12px; }
+    .kpi-card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 15px; box-shadow: 0 2px 6px rgba(15,23,42,0.03); }
+    .kpi-label { font-size: 12px; color: #64748b; font-weight: 500; margin-bottom: 4px; }
+    .kpi-val { font-size: 22px; font-weight: 700; color: #0f172a; letter-spacing: -0.5px; line-height: 1.2; }
+    .kpi-sub { font-size: 11.5px; color: #475569; margin-top: 6px; padding-top: 6px; border-top: 1px dashed #e2e8f0; display: flex; justify-content: space-between; }
+    .kpi-sub b { color: #2563eb; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -125,9 +135,9 @@ if not st.session_state.logged_in_user:
                             st.success("🎉 注册成功，正在进入系统...")
                             st.rerun()
     st.stop()
+
 @st.cache_data(ttl=3600, show_spinner="正在加载最新数据...")
 def load_all_data(sync_ver):
-
     all_data = []
     start_idx = 0
     cols = "record_date,return_date,channel,operator_name,method,downloads,first_pay,big_first_pay,second_pay,third_pay,big_third_pay,fourth_pay,fifth_pay,sixth_pay,customer_loss,resource_cost,huiguorou"
@@ -183,12 +193,14 @@ bj_now = get_bj_now()
 bj_today_str = bj_now.strftime('%Y-%m-%d')
 bj_clock_str = bj_now.strftime('%Y-%m-%d %H:%M')
 
+ai_provider = "OpenRouter (DeepSeek)"
+ai_api_key = "sk-or-v1-" + "3e63c24e32f29ab89a4e621462a44897437bb6a7abf354d7c73b3c951be0321e"
 
 with st.sidebar:
-    st.markdown("### 🚀 鼎力CPA渠道数据汇总")
-    u_c1, u_c2 = st.columns([6.5, 3.5])
+    st.markdown("<div style='font-size:16px; font-weight:700; color:#0f172a; margin-bottom:10px;'>🚀 鼎力 CPA 看板</div>", unsafe_allow_html=True)
+    u_c1, u_c2 = st.columns([6.2, 3.8])
     with u_c1:
-        st.markdown(f"<div style='padding-top:6px; font-size:13px; color:#0f172a;'>👤 当前账号：<b>{st.session_state.logged_in_user}</b></div>", unsafe_allow_html=True)
+        st.markdown(f"<div style='padding-top:6px; font-size:13px; color:#0f172a; white-space:nowrap;'>👤 <b>{st.session_state.logged_in_user}</b></div>", unsafe_allow_html=True)
     with u_c2:
         if st.button("退出", key="btn_logout", use_container_width=True):
             st.session_state.logged_in_user = None
@@ -197,115 +209,119 @@ with st.sidebar:
             st.rerun()
 
     st.markdown(
-        f"<div style='background:#f1f5f9; padding:8px 10px; border-radius:6px; font-size:12px; color:#475569; margin-bottom:10px; line-height:1.6;'>"
-        f"🇨🇳 北京时间：<b>{bj_clock_str}</b><br>"
-        f"🔄 上次同步：<b style='color:#1f77b4;'>{last_up}</b><br>"
-        f"📦 累计记录：<b>{len(df)}</b> 条</div>",
+        f"<div style='background:#eff6ff; border:1px solid #bfdbfe; padding:8px 10px; border-radius:8px; font-size:11.5px; color:#1e40af; margin-bottom:12px; line-height:1.65;'>"
+        f"🇨🇳 北京：<b>{bj_clock_str}</b><br>"
+        f"🔄 同步：<b>{last_up}</b><br>"
+        f"📦 记录：<b>{len(df):,}</b> 条</div>",
         unsafe_allow_html=True
     )
 
-    st.markdown("**📑 功能导航**")
+    st.markdown("<div style='font-size:11.5px; color:#94a3b8; font-weight:600; margin-bottom:4px;'>功能导航</div>", unsafe_allow_html=True)
     view_tab = st.radio(
         "功能导航",
         ["📊 每日数据统计表", "🏆 粉商汇总", "🏅 倍数排行榜", "🧮 排粉模拟器"],
         label_visibility="collapsed"
     )
-    st.caption("💡 粉单价(下载单价) = 资源费 ÷ 下载（自动计算）")
+    st.caption("💡 粉单价 = 资源费 ÷ 下载")
 
     st.divider()
-    with st.expander("🔄 谷歌表格同步设置", expanded=False):
-        @st.cache_data(ttl=300)
-        def get_sheet_url_cached():
-            c = supabase.table("app_config").select("sheet_url").eq("id", 1).execute()
-            return c.data[0]["sheet_url"] if c.data else ""
-        saved_url = get_sheet_url_cached()
-        new_url = st.text_input("当月谷歌表格链接：", value=saved_url, placeholder="粘贴谷歌在线表格网址...")
-        c_b1, c_b2 = st.columns(2)
-        with c_b1:
-            if st.button("💾 保存链接", use_container_width=True):
-                supabase.table("app_config").upsert({"id": 1, "sheet_url": new_url.strip()}).execute()
-                get_sheet_url_cached.clear()
-                st.success("已保存！")
-        with c_b2:
-            if st.button("🔄 立即同步", type="primary", use_container_width=True):
-                if new_url.strip():
+    with st.expander("🔒 管理设置", expanded=False):
+        admin_pwd = st.text_input("输入管理密码解锁", type="password", key="admin_pwd_box")
+
+    if admin_pwd == "666888":
+        with st.expander("🔄 谷歌表格同步设置", expanded=False):
+            @st.cache_data(ttl=300)
+            def get_sheet_url_cached():
+                c = supabase.table("app_config").select("sheet_url").eq("id", 1).execute()
+                return c.data[0]["sheet_url"] if c.data else ""
+            saved_url = get_sheet_url_cached()
+            new_url = st.text_input("当月谷歌表格链接：", value=saved_url, placeholder="粘贴谷歌在线表格网址...")
+            c_b1, c_b2 = st.columns(2)
+            with c_b1:
+                if st.button("💾 保存链接", use_container_width=True):
                     supabase.table("app_config").upsert({"id": 1, "sheet_url": new_url.strip()}).execute()
                     get_sheet_url_cached.clear()
-                    with st.spinner("同步中..."):
-                        cnt, msg = run_sync(new_url.strip())
-                        if cnt > 0:
-                            now_str = get_bj_now().strftime('%Y-%m-%d %H:%M:%S')
-                            supabase.table("app_config").upsert({"id": 1, "last_updated": now_str}).execute()
-                            st.cache_data.clear()
-                            st.session_state["last_sync_diag"] = f"成功({cnt}条) | {msg}"
-                            st.rerun()
-                        else:
-                            st.error(msg)
-        if st.session_state.get("last_sync_diag"):
-            st.success(st.session_state["last_sync_diag"])
+                    st.success("已保存！")
+            with c_b2:
+                if st.button("🔄 立即同步", type="primary", use_container_width=True):
+                    if new_url.strip():
+                        supabase.table("app_config").upsert({"id": 1, "sheet_url": new_url.strip()}).execute()
+                        get_sheet_url_cached.clear()
+                        with st.spinner("同步中..."):
+                            cnt, msg = run_sync(new_url.strip())
+                            if cnt > 0:
+                                now_str = get_bj_now().strftime('%Y-%m-%d %H:%M:%S')
+                                supabase.table("app_config").upsert({"id": 1, "last_updated": now_str}).execute()
+                                st.cache_data.clear()
+                                st.session_state["last_sync_diag"] = f"成功({cnt}条) | {msg}"
+                                st.rerun()
+                            else:
+                                st.error(msg)
+            if st.session_state.get("last_sync_diag"):
+                st.success(st.session_state["last_sync_diag"])
 
+        with st.expander("📥 本地表格补充导入", expanded=False):
+            upload_mode = st.radio("录入方式：", ["📁 上传文件", "📋 粘贴文本"], horizontal=True, label_visibility="collapsed")
+            if upload_mode == "📁 上传文件":
+                uploaded_file = st.file_uploader("支持 .xlsx / .csv", type=["xlsx", "xls", "csv"], label_visibility="collapsed")
+                if uploaded_file is not None:
+                    if st.button("🚀 一键导入并累加", type="primary", use_container_width=True):
+                        try:
+                            raw_df = pd.read_csv(uploaded_file, header=None) if uploaded_file.name.endswith('.csv') else pd.read_excel(uploaded_file, header=None)
+                            records = process_and_upload(raw_df.values.tolist())
+                            if records:
+                                for i in range(0, len(records), 500):
+                                    supabase.table("channel_stats").upsert(records[i:i+500]).execute()
+                                now_str = get_bj_now().strftime('%Y-%m-%d %H:%M:%S')
+                                supabase.table("app_config").upsert({"id": 1, "last_updated": now_str}).execute()
+                                st.cache_data.clear()
+                                st.success(f"成功导入 {len(records)} 条！")
+                                st.rerun()
+                        except Exception as e:
+                            st.error(f"读取失败：{e}")
+            else:
+                raw_text = st.text_area("直接粘贴明细行：", height=100)
+                if st.button("🚀 提交并累加", type="primary", use_container_width=True):
+                    if raw_text.strip():
+                        try:
+                            rows_list = [line.split('\t') for line in raw_text.strip().split('\n')]
+                            records = process_and_upload(rows_list)
+                            if records:
+                                for i in range(0, len(records), 500):
+                                    supabase.table("channel_stats").upsert(records[i:i+500]).execute()
+                                now_str = get_bj_now().strftime('%Y-%m-%d %H:%M:%S')
+                                supabase.table("app_config").upsert({"id": 1, "last_updated": now_str}).execute()
+                                st.cache_data.clear()
+                                st.success(f"成功导入 {len(records)} 条！")
+                                st.rerun()
+                        except Exception as e:
+                            st.error(f"解析失败：{e}")
 
-    with st.expander("📥 本地表格补充导入", expanded=False):
-        upload_mode = st.radio("录入方式：", ["📁 上传文件", "📋 粘贴文本"], horizontal=True, label_visibility="collapsed")
-        if upload_mode == "📁 上传文件":
-            uploaded_file = st.file_uploader("支持 .xlsx / .csv", type=["xlsx", "xls", "csv"], label_visibility="collapsed")
-            if uploaded_file is not None:
-                if st.button("🚀 一键导入并累加", type="primary", use_container_width=True):
-                    try:
-                        raw_df = pd.read_csv(uploaded_file, header=None) if uploaded_file.name.endswith('.csv') else pd.read_excel(uploaded_file, header=None)
-                        records = process_and_upload(raw_df.values.tolist())
-                        if records:
-                            for i in range(0, len(records), 500):
-                                supabase.table("channel_stats").upsert(records[i:i+500]).execute()
-                            now_str = get_bj_now().strftime('%Y-%m-%d %H:%M:%S')
-                            supabase.table("app_config").upsert({"id": 1, "last_updated": now_str}).execute()
-                            st.cache_data.clear()
-                            st.success(f"成功导入 {len(records)} 条！")
-                            st.rerun()
-                    except Exception as e:
-                        st.error(f"读取失败：{e}")
-        else:
-            raw_text = st.text_area("直接粘贴明细行：", height=100)
-            if st.button("🚀 提交并累加", type="primary", use_container_width=True):
-                if raw_text.strip():
-                    try:
-                        rows_list = [line.split('\t') for line in raw_text.strip().split('\n')]
-                        records = process_and_upload(rows_list)
-                        if records:
-                            for i in range(0, len(records), 500):
-                                supabase.table("channel_stats").upsert(records[i:i+500]).execute()
-                            now_str = get_bj_now().strftime('%Y-%m-%d %H:%M:%S')
-                            supabase.table("app_config").upsert({"id": 1, "last_updated": now_str}).execute()
-                            st.cache_data.clear()
-                            st.success(f"成功导入 {len(records)} 条！")
-                            st.rerun()
-                    except Exception as e:
-                        st.error(f"解析失败：{e}")
-
-    with st.expander("🤖 AI 客服与高级管理", expanded=False):
-        ai_provider = st.selectbox("模型平台", ["OpenRouter (DeepSeek)", "Groq (免费)", "DeepSeek"])
-        default_key = "sk-or-v1-" + "3e63c24e32f29ab89a4e621462a44897437bb6a7abf354d7c73b3c951be0321e"
-        ai_api_key = st.text_input("输入 API Key", value=default_key, type="password")
-        st.divider()
-        if "confirm_clear_mode" not in st.session_state:
-            st.session_state.confirm_clear_mode = False
-        if not st.session_state.confirm_clear_mode:
-            if st.button("🗑️ 清空所有数据", use_container_width=True):
-                st.session_state.confirm_clear_mode = True
-                st.rerun()
-        else:
-            st.error("⚠️ 确认清除全部历史记录？此操作【无法恢复】！")
-            col_c1, col_c2 = st.columns(2)
-            with col_c1:
-                if st.button("✅ 确认", type="primary", use_container_width=True):
-                    supabase.table("channel_stats").delete().neq("op_id", "").execute()
-                    st.cache_data.clear()
-                    st.session_state.confirm_clear_mode = False
+        with st.expander("🤖 AI 客服与高级管理", expanded=False):
+            ai_provider = st.selectbox("模型平台", ["OpenRouter (DeepSeek)", "Groq (免费)", "DeepSeek"])
+            default_key = "sk-or-v1-" + "3e63c24e32f29ab89a4e621462a44897437bb6a7abf354d7c73b3c951be0321e"
+            ai_api_key = st.text_input("输入 API Key", value=default_key, type="password")
+            st.divider()
+            if "confirm_clear_mode" not in st.session_state:
+                st.session_state.confirm_clear_mode = False
+            if not st.session_state.confirm_clear_mode:
+                if st.button("🗑️ 清空所有数据", use_container_width=True):
+                    st.session_state.confirm_clear_mode = True
                     st.rerun()
-            with col_c2:
-                if st.button("❌ 取消", use_container_width=True):
-                    st.session_state.confirm_clear_mode = False
-                    st.rerun()
+            else:
+                st.error("⚠️ 确认清除全部历史记录？此操作【无法恢复】！")
+                col_c1, col_c2 = st.columns(2)
+                with col_c1:
+                    if st.button("✅ 确认", type="primary", use_container_width=True):
+                        supabase.table("channel_stats").delete().neq("op_id", "").execute()
+                        st.cache_data.clear()
+                        st.session_state.confirm_clear_mode = False
+                        st.rerun()
+                with col_c2:
+                    if st.button("❌ 取消", use_container_width=True):
+                        st.session_state.confirm_clear_mode = False
+                        st.rerun()
+
 def add_cpa_ratios(agg):
     agg = agg.copy()
     agg['粉单价'] = (agg['资源费'] / agg['下载'].replace(0, pd.NA)).fillna(0).round(0).astype(int)
@@ -335,7 +351,6 @@ def group_and_calc(sub_df, g_cols):
     )
     return add_cpa_ratios(agg)
 
-
 @st.cache_data(ttl=900)
 def prepare_clean_df(_df, bj_today_str):
     _df = _df.copy()
@@ -358,7 +373,6 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summa
         "预估资源倍数": "倍数"
     }
 
-
     display_df = target_df.rename(columns=rename_map).head(max_rows).reset_index(drop=True)
 
     if show_summary and not target_df.empty and "下载" in target_df.columns:
@@ -378,12 +392,30 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summa
         unk_loss = float(target_df[target_df[ch_col].astype(str).str.contains("未知渠道", na=False)][loss_col].sum()) if ch_col else 0.0
         unk_pct = int(round(unk_loss / t_loss * 100)) if t_loss > 0 else 0
 
-        st.info(
-            f"📊 **当前筛选全部 {len(target_df)} 条总计** ｜ 下载：**{t_dl}** ｜ 综合粉单价：**{t_fp}** ｜ "
-            f"首充：**{t_p1}**（大首充 **{t_bp1}** / **{bp1_pct}%**） ｜ 三充：**{t_p3}**（大三充 **{t_bp3}** / **{bp3_pct}%**） ｜ "
-            f"资源费：**{t_cost}** ｜ 总客损：**{t_loss}** ｜ 综合倍数：**{t_mult}** ｜ 未知占比：**{unk_pct}%**"
-        )
-
+        st.markdown(f"""
+        <div class="kpi-grid">
+            <div class="kpi-card">
+                <div class="kpi-label">📥 总下载（共 {len(target_df):,} 条）</div>
+                <div class="kpi-val">{t_dl:,}</div>
+                <div class="kpi-sub"><span>综合粉单价</span><b>¥ {t_fp:,}</b></div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">💰 总客损</div>
+                <div class="kpi-val" style="color:#dc2626;">{t_loss:,}</div>
+                <div class="kpi-sub"><span>三充 {t_p3:,}</span><b>大三充 {t_bp3:,} ({bp3_pct}%)</b></div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">🎯 总首充</div>
+                <div class="kpi-val">{t_p1:,}</div>
+                <div class="kpi-sub"><span>大首充</span><b>{t_bp1:,} ({bp1_pct}%)</b></div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">⚖️ 综合倍数</div>
+                <div class="kpi-val" style="color:#2563eb;">{t_mult} 倍</div>
+                <div class="kpi-sub"><span>资源费 {t_cost:,}</span><b>未知 {unk_pct}%</b></div>
+            </div>
+        </div>
+        """, unsafe_allow_html=True)
 
     cols = list(display_df.columns)
     th_list = []
@@ -399,7 +431,7 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summa
             th_style = "background-color:#f3e8ff; color:#7e22ce;" + ("border-left:2px solid #d8b4fe;" if c == "30天下载" else "")
         th_list.append(f"<th onclick='sortTbl({i})' style='{th_style}' title='点击排序'>{c}</th>")
     ths = "".join(th_list)
-    
+
     rows_html = []
     for r_idx, row in display_df.iterrows():
         tds = []
@@ -410,10 +442,10 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summa
                 style += "border-left:2px solid #cbd5e1;"
             if any(k in c for k in ["预估资源倍数", "倍数"]) and isinstance(val, (int, float)):
                 if val > 3:
-                    style += "background-color:#d4edda; color:#155724; font-weight:bold;"
+                    style += "background-color:#dcfce7; color:#166534; font-weight:bold;"
                 elif 0 < val < 2:
-                    style += "background-color:#f8d7da; color:#721c24; font-weight:bold;"
-            
+                    style += "background-color:#fee2e2; color:#991b1b; font-weight:bold;"
+
             is_pct = any(k in c for k in ["下载率", "首充率", "大首充", "大三充", "大三单", "回锅肉占比"])
             if isinstance(val, (int, float)):
                 if "首充率" in c:
@@ -426,24 +458,28 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summa
             else:
                 disp_v = f"{val}%" if is_pct else str(val)
 
-            
             is_num = "1" if isinstance(val, (int, float)) else "0"
             tds.append(f"<td data-num='{is_num}' style='{style}'>{disp_v}</td>")
         rows_html.append(f"<tr>{''.join(tds)}</tr>")
 
-    exact_height = min(len(display_df) * 29 + 106, 660)
+    exact_height = min(len(display_df) * 30 + 112, 660)
     html_code = f"""
     <!DOCTYPE html>
     <html>
     <head>
     <style>
         body {{ margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }}
-        .wrap {{ border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; background: #fff; }}
-        .tbl-scroll {{ max-height: {exact_height - 64}px; overflow: auto; padding-bottom: 22px; box-sizing: border-box; }}
+        .wrap {{ border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden; background: #fff; box-shadow: 0 2px 8px rgba(15,23,42,0.04); }}
+        .tbl-scroll {{ max-height: {exact_height - 68}px; overflow: auto; padding-bottom: 22px; box-sizing: border-box; }}
         table {{ width: auto; min-width: 100%; border-collapse: collapse; font-size: 12.5px; text-align: center; }}
-        th {{ position: sticky; top: 0; background: #f8fafc; color: #334155; font-weight: 600; padding: 6px 6px; border-bottom: 1px solid #cbd5e1; border-right: 1px solid #eef2f6; cursor: pointer; white-space: nowrap; z-index: 2; text-align: center; }}
+        th {{ position: sticky; top: 0; background: #f8fafc; color: #334155; font-weight: 600; padding: 7px 8px; border-bottom: 2px solid #cbd5e1; border-right: 1px solid #eef2f6; cursor: pointer; white-space: nowrap; z-index: 2; text-align: center; }}
         th:hover {{ filter: brightness(0.95); }}
-        td {{ padding: 5px 6px; border-bottom: 1px solid #f1f5f9; border-right: 1px solid #f8fafc; color: #1e293b; white-space: nowrap; cursor: cell; text-align: center; }}
+        td {{ padding: 6px 8px; border-bottom: 1px solid #f1f5f9; border-right: 1px solid #f8fafc; color: #1e293b; white-space: nowrap; cursor: cell; text-align: center; }}
+        th:first-child, td:first-child {{ position: sticky; left: 0; z-index: 3; border-right: 2px solid #cbd5e1; }}
+        th:first-child {{ background: #f8fafc; z-index: 5; }}
+        td:first-child {{ background: #ffffff; font-weight: 600; }}
+        tbody tr:nth-child(even) td {{ background-color: #fafbfc; }}
+        tbody tr:nth-child(even) td:first-child {{ background-color: #fafbfc; }}
         tbody tr:hover td, tbody tr.row-hover td {{ background-color: #dbeafe !important; }}
         tbody tr:hover td:first-child, tbody tr.row-hover td:first-child {{ background-color: #bfdbfe !important; }}
         td.sel {{ box-shadow: inset 0 0 0 999px rgba(37, 99, 235, 0.12) !important; }}
@@ -451,18 +487,23 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summa
         td.sel-b {{ border-bottom: 2px solid #2563eb !important; }}
         td.sel-l {{ border-left: 2px solid #2563eb !important; }}
         td.sel-r {{ border-right: 2px solid #2563eb !important; }}
-        .status-bar {{ height: 32px; background: #f1f5f9; border-top: 1px solid #cbd5e1; padding: 0 12px; display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; color: #334155; }}
+        .status-bar {{ height: 34px; background: #f8fafc; border-top: 1px solid #e2e8f0; padding: 0 12px; display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; color: #334155; }}
         .status-bar b {{ color: #0f172a; font-size: 13.5px; }}
         .sum-highlight {{ color: #15803d !important; font-size: 14.5px !important; }}
-        .cp-btn {{ background: #2563eb; color: #fff; border: none; border-radius: 4px; padding: 3px 10px; font-size: 12px; cursor: pointer; font-weight: 500; }}
+        .cp-btn {{ background: #2563eb; color: #fff; border: none; border-radius: 5px; padding: 3px 10px; font-size: 12px; cursor: pointer; font-weight: 500; }}
         .cp-btn:hover {{ background: #1d4ed8; }}
+        .tbl-search {{ border: 1px solid #cbd5e1; border-radius: 5px; padding: 2px 8px; font-size: 12px; outline: none; width: 140px; }}
+        .tbl-search:focus {{ border-color: #2563eb; }}
     </style>
     </head>
     <body>
     <div class="wrap" tabindex="0" id="wrapBox">
-        <div style="height:34px; background:#f8fafc; border-bottom:1px solid #cbd5e1; padding:0 10px; display:flex; align-items:center; justify-content:space-between; font-size:12px; color:#64748b;">
-            <span>📌 排序 · 框选</span>
-            <button class="cp-btn" id="fsBtn" style="background:#0f172a; padding:2px 10px;" onclick="toggleFullScreen()">⛶ 全屏查看</button>
+        <div style="height:36px; background:#f8fafc; border-bottom:1px solid #e2e8f0; padding:0 10px; display:flex; align-items:center; justify-content:space-between; font-size:12px; color:#64748b;">
+            <div style="display:flex; align-items:center; gap:10px;">
+                <span>📌 排序 · 框选</span>
+                <input class="tbl-search" type="text" placeholder="🔍 搜渠道/打手..." oninput="filterTableRows(this.value)">
+            </div>
+            <button class="cp-btn" id="fsBtn" style="background:#0f172a; padding:3px 10px;" onclick="toggleFullScreen()">⛶ 全屏查看</button>
         </div>
         <div class="tbl-scroll">
             <table id="grid">
@@ -479,7 +520,6 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summa
                 <button class="cp-btn" onclick="copyAllTable()">📋 复制整表</button>
                 <span style="margin-left:8px;">共 {len(display_df)} 行</span>
             </div>
-
         </div>
     </div>
     <script>
@@ -488,6 +528,14 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summa
         const floatTip = document.getElementById('floatTip');
         let isDown = false, dragReady = false, startCell = null, selBounds = null;
         let lastMouseX = 0, lastMouseY = 0;
+
+        function filterTableRows(q) {{
+            q = q.trim().toLowerCase();
+            const rows = tbl.tBodies[0].rows;
+            for (let i = 0; i < rows.length; i++) {{
+                rows[i].style.display = (!q || rows[i].innerText.toLowerCase().includes(q)) ? '' : 'none';
+            }}
+        }}
 
         function getCoords(td) {{ return {{ r: td.parentElement.rowIndex, c: td.cellIndex }}; }}
         function clearSel() {{
@@ -710,11 +758,11 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summa
             }}
             const btn = document.getElementById('fsBtn');
             const scrollBox = document.querySelector('.tbl-scroll');
-            if (scrollBox) scrollBox.style.maxHeight = '{exact_height - 64}px';
+            if (scrollBox) scrollBox.style.maxHeight = '{exact_height - 68}px';
             if (btn) {{
                 btn.textContent = '⛶ 全屏查看';
                 btn.style.background = '#0f172a';
-                btn.style.padding = '2px 10px';
+                btn.style.padding = '3px 10px';
                 btn.style.fontSize = '12px';
             }}
             pDoc.body.dataset.cpaFsActive = '';
@@ -746,7 +794,7 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summa
                 st.id = 'fs-inline-filter-css';
                 pDoc.head.appendChild(st);
             }}
-            st.textContent = '.block-container [data-testid="stHorizontalBlock"]:has([data-testid="stSelectbox"], [data-testid="stMultiSelect"]) {{ position: fixed !important; top: 5px !important; left: 132px !important; width: 640px !important; z-index: 999999 !important; gap: 6px !important; background: transparent !important; transform: scale(0.76); transform-origin: left center; }} '
+            st.textContent = '.block-container [data-testid="stHorizontalBlock"]:has([data-testid="stSelectbox"], [data-testid="stMultiSelect"]) {{ position: fixed !important; top: 5px !important; left: 265px !important; width: 580px !important; z-index: 999999 !important; gap: 6px !important; background: transparent !important; transform: scale(0.76); transform-origin: left center; }} '
                 + '.block-container [data-testid="stHorizontalBlock"]:has([data-testid="stSelectbox"], [data-testid="stMultiSelect"]) label {{ display: none !important; }} '
                 + '.block-container [data-testid="stHorizontalBlock"]:has([data-testid="stSelectbox"], [data-testid="stMultiSelect"]) div[data-baseweb="select"] * {{ font-weight: 600 !important; color: #0f172a !important; font-size: 13.5px !important; }}';
 
@@ -759,11 +807,11 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summa
             iframe.style.setProperty('z-index', '999990', 'important');
             iframe.style.setProperty('background', '#ffffff', 'important');
 
-            if (scrollBox) scrollBox.style.maxHeight = (targetH - 68) + 'px';
+            if (scrollBox) scrollBox.style.maxHeight = (targetH - 72) + 'px';
             if (btn) {{
                 btn.textContent = '✕ 退出 (Esc)';
                 btn.style.background = '#dc2626';
-                btn.style.padding = '2px 8px';
+                btn.style.padding = '3px 9px';
                 btn.style.fontSize = '11.5px';
             }}
         }}
@@ -796,17 +844,14 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summa
         window.parent.document.addEventListener('keydown', (e) => {{
             if (e.key === 'Escape') exitFullScreenForce();
         }});
-
     </script>
-
-
-
     </body>
     </html>
     """
     st.components.v1.html(html_code, height=exact_height + 6)
+
 if df.empty:
-    st.info("👋 暂无数据！请点击左侧边栏底部【🔄 谷歌表格同步设置】粘贴表格链接并同步，或展开【📥 本地表格补充导入】上传 Excel。")
+    st.info("👋 暂无数据！请点击左侧边栏底部【🔒 管理设置】输入密码解锁后同步数据。")
 else:
     df, bj_today_dt, daily_summary = prepare_clean_df(df, bj_today_str)
 
@@ -860,7 +905,6 @@ else:
             is_ret_mask = (ret_col != '') & (ret_col != 'TODAY_NEW') & (ret_col != '2000-01-01') & (ret_col != sub_raw['当天日期'].astype(str).str.strip())
 
             show_d = group_and_calc(sub_raw, ['当天日期', 'channel', 'operator_name', 'method']).sort_values(by='客损', ascending=False)
-
             render_native_fast_table(show_d, max_rows=2000, tbl_id="tab1_single", show_summary=True)
 
             st.divider()
@@ -893,7 +937,6 @@ else:
             st.markdown(f"#### 📅 {quick_range} · 每日带日期明细")
             daily_agg = group_and_calc(sub_raw, ['当天日期', 'channel', 'operator_name', 'method']).sort_values(by=['当天日期', '客损'], ascending=[False, False])
             render_native_fast_table(daily_agg, max_rows=3000, tbl_id="tab1_daily_list", show_summary=False)
-
 
     elif view_tab == "🏆 粉商汇总":
         ch_range = st.radio(
@@ -948,6 +991,7 @@ else:
             op_rank_df = op_rank_df[op_rank_df['channel'] == sel_r_ch].reset_index(drop=True)
             op_rank_df['排名'] = range(1, len(op_rank_df) + 1)
         render_native_fast_table(op_rank_df, max_rows=1000, tbl_id="tab4_op", show_summary=False)
+
     elif view_tab == "🧮 排粉模拟器":
         st.markdown("#### 🧮 排粉模拟器（粘贴今日排粉组合，一键透视过去 3天 / 7天 / 15天 / 30天 历史表现）")
         sel_windows = st.multiselect(
@@ -1029,6 +1073,7 @@ else:
                 for line_info in tot_summaries:
                     st.info(line_info)
                 render_native_fast_table(out_df, max_rows=5000, tbl_id="tab5_sim", show_summary=False)
+
     @st.cache_data(ttl=60)
     def get_ai_memories():
         res = supabase.table("ai_memory").select("id, rule_text").order("id", desc=False).execute()
@@ -1243,4 +1288,3 @@ else:
     })();
     </script>
     """, height=0, width=0)
-
