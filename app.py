@@ -798,7 +798,7 @@ else:
 
         if quick_range == "当天数据":
             ret_col = sub_raw['return_date'].fillna('').astype(str).str.strip() if 'return_date' in sub_raw.columns else pd.Series('', index=sub_raw.index)
-            is_ret_mask = (ret_col != '') & (ret_col != '2000-01-01') & (ret_col != sub_raw['当天日期'].astype(str).str.strip())
+            is_ret_mask = (ret_col != '') & (ret_col != 'TODAY_NEW') & (ret_col != '2000-01-01') & (ret_col != sub_raw['当天日期'].astype(str).str.strip())
 
             show_d = group_and_calc(sub_raw, ['当天日期', 'channel', 'operator_name', 'method']).sort_values(by='客损', ascending=False)
 
@@ -823,7 +823,7 @@ else:
             st.markdown(f"#### 📊 {quick_range} · 渠道-打手-姿势周期总汇总")
             period_agg = group_and_calc(sub_raw, ['channel', 'operator_name', 'method']).sort_values(by='客损', ascending=False)
             ret_s = df['return_date'].fillna('').astype(str).str.strip() if 'return_date' in df.columns else pd.Series('', index=df.index)
-            new_today_df = df[(df['当天日期'] == bj_today_str) & ((ret_s == '') | (ret_s == bj_today_str))]
+            new_today_df = df[(df['当天日期'] == bj_today_str) & (ret_s == 'TODAY_NEW')]
             today_pairs = set(zip(new_today_df['channel'], new_today_df['operator_name'], new_today_df['method']))
             today_col = [("✅ 今日已排" if (r['channel'], r['operator_name'], r['method']) in today_pairs else "-") for _, r in period_agg.iterrows()]
 
