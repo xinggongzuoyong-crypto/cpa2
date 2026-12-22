@@ -738,10 +738,10 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summa
 
                 const st = pDoc.createElement('style');
                 st.id = 'fs-inline-filter-css';
-                st.textContent = '.block-container [data-testid="stHorizontalBlock"]:has([data-testid="stSelectbox"], [data-testid="stMultiSelect"]) {{ position: fixed !important; top: 12px !important; left: 225px !important; width: 540px !important; z-index: 999999 !important; gap: 6px !important; background: transparent !important; }} '
+                st.textContent = '.block-container [data-testid="stHorizontalBlock"]:has([data-testid="stSelectbox"], [data-testid="stMultiSelect"]) {{ position: fixed !important; top: 11px !important; left: 195px !important; width: 520px !important; z-index: 999999 !important; gap: 6px !important; background: transparent !important; }} '
                     + '.block-container [data-testid="stHorizontalBlock"]:has([data-testid="stSelectbox"], [data-testid="stMultiSelect"]) label {{ display: none !important; }} '
-                    + '.block-container [data-testid="stHorizontalBlock"]:has([data-testid="stSelectbox"], [data-testid="stMultiSelect"]) div[data-baseweb="select"] > div {{ min-height: 24px !important; height: 24px !important; font-size: 11.5px !important; padding-top: 0 !important; padding-bottom: 0 !important; }}';
-                pDoc.head.appendChild(st);
+                    + '.block-container [data-testid="stHorizontalBlock"]:has([data-testid="stSelectbox"], [data-testid="stMultiSelect"]) div[data-baseweb="select"], .block-container [data-testid="stHorizontalBlock"]:has([data-testid="stSelectbox"], [data-testid="stMultiSelect"]) div[data-baseweb="select"] > div {{ min-height: 22px !important; height: 22px !important; max-height: 22px !important; font-size: 11.5px !important; padding-top: 0 !important; padding-bottom: 0 !important; line-height: 20px !important; border-radius: 4px !important; }}';
+          pDoc.head.appendChild(st);
 
                 const targetH = Math.max(540, window.parent.innerHeight - 16);
                 iframe.style.setProperty('position', 'fixed', 'important');
