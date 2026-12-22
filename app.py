@@ -746,7 +746,6 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summa
             }}
         }}
 
-        // 每次页面筛选重载时，如果之前残留了全屏状态则自动还原，防止筛选重绘后点退出没反应
         (function syncFsOnLoad() {{
             const pDoc = window.parent.document;
             if (pDoc.body.dataset.cpaFsActive === '1') {{
@@ -760,6 +759,8 @@ def render_native_fast_table(target_df, max_rows=1000, tbl_id="main", show_summa
         window.parent.document.addEventListener('keydown', (e) => {{
             if (e.key === 'Escape') exitFullScreenForce();
         }});
+    </script>
+
 
 
     </body>
